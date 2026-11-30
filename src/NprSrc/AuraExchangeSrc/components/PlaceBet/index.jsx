@@ -6,9 +6,11 @@ import { displayAuthModal } from "../../../../redux/slices/authModalSlice";
 import { useSearchParams } from "react-router-dom";
 import { placeBet } from "../../../../socketClient";
 import {
+  setUserData,
   updateAvailableBalance,
   updateExposureBalance,
 } from "../../../../redux/slices/userSlice";
+import { fetchuserdata } from "../../../../api";
 import { toast } from "react-toastify";
 import Loader from "../../../../utils/Loader";
 import {
@@ -451,50 +453,65 @@ const BetBox = (props) => {
       return;
     }
 
-    // Frontend guard for the Full Market Match Odds box. The entered rate must
-    // equal the freshest live rate at the exact Back/Lay ladder level selected.
-    // This catches both a manually changed rate (e.g. 1.41 -> 1.39/1.44) and a
-    // live rate that moved while the bet box was open, before sending the socket request.
-    if (markettype === "Match Odds" && selectedPriceIndex !== undefined) {
+    // Frontend guard for Match Odds (Aura, Nice, King exchange logic).
+    // An unmatched bet occurs when:
+    // - Back: requested rate is increased above best available live Back rate (requestedOdds > bestBack)
+    // - Lay: requested rate is decreased below best available live Lay rate (requestedOdds < bestLay)
+    // If unmatched, block API call and notify user immediately via toast.
+    if (markettype === "Match Odds" && (selectedPriceIndex !== undefined || odds?.price || selectedOdds)) {
       const sideKey =
         String(betType ?? "Back").toLowerCase() === "lay" ? "lay" : "back";
       const sideLadder = odds?.price?.[sideKey];
-      const liveEntry =
-        Array.isArray(sideLadder) &&
-          Number.isInteger(selectedPriceIndex) &&
-          selectedPriceIndex >= 0
-          ? sideLadder[selectedPriceIndex]
-          : null;
+      const ladderPrices = Array.isArray(sideLadder)
+        ? sideLadder
+            .map((entry) => Number(entry?.price))
+            .filter((p) => Number.isFinite(p) && p > 0)
+        : [];
 
-      const currentLiveOdds = Number(liveEntry?.price);
+      const fallbackOdds = Number(selectedOdds);
       const requestedOdds = Number(betPrice);
 
-      const hasCurrentLiveOdds =
-        Number.isFinite(currentLiveOdds) && currentLiveOdds > 0;
+      if (Number.isFinite(requestedOdds) && requestedOdds > 0) {
+        const isLay = sideKey === "lay";
+        let isUnmatchedRate = false;
 
-      const hasRequestedOdds =
-        Number.isFinite(requestedOdds) && requestedOdds > 0;
+        if (!isLay) {
+          // BACK: Best available rate is highest price in ladder (or fallback to selectedOdds)
+          const bestBack =
+            ladderPrices.length > 0
+              ? Math.max(...ladderPrices)
+              : Number.isFinite(fallbackOdds) && fallbackOdds > 0
+                ? fallbackOdds
+                : null;
 
-      // Maximum allowed difference: 0.02
-      const oddsDifference = Math.abs(currentLiveOdds - requestedOdds);
+          if (bestBack !== null && requestedOdds > bestBack + 0.0001) {
+            isUnmatchedRate = true;
+          }
+        } else {
+          // LAY: Best available rate is lowest price in ladder (or fallback to selectedOdds)
+          const bestLay =
+            ladderPrices.length > 0
+              ? Math.min(...ladderPrices)
+              : Number.isFinite(fallbackOdds) && fallbackOdds > 0
+                ? fallbackOdds
+                : null;
 
-      const sameOdds =
-        hasCurrentLiveOdds && hasRequestedOdds && oddsDifference <= 0.0200001;
+          if (bestLay !== null && requestedOdds < bestLay - 0.0001) {
+            isUnmatchedRate = true;
+          }
+        }
 
-      if (!sameOdds) {
-        toast.error(
-          <ExposureToast
-            type="error"
-            subtitle={
-              hasCurrentLiveOdds
-                ? `Unmatched Bet Not Allowed.`
-                : "Unmatched Bet Not Allowed."
-            }
-          />,
-        );
+        if (isUnmatchedRate) {
+          toast.error(
+            <ExposureToast
+              type="error"
+              subtitle="Unmatched Bet Not Allowed."
+            />,
+          );
 
-        handleCancel();
-        return;
+          handleCancel();
+          return;
+        }
       }
     }
 
@@ -590,12 +607,19 @@ const BetBox = (props) => {
       const availableBalance =
         Number(userData?.availableBalance ?? 0) -
         Number(userData?.exposure ?? 0);
-      const requestedStake = Number(betData?.stake ?? 0);
+      const rawAgainstMargin =
+        betData?.againstMargin !== undefined && betData?.againstMargin !== null
+          ? Math.abs(Number(betData.againstMargin))
+          : null;
+      const requiredAmount =
+        rawAgainstMargin !== null && Number.isFinite(rawAgainstMargin) && rawAgainstMargin > 0
+          ? rawAgainstMargin
+          : Number(betData?.stake ?? 0);
 
       if (
         !hasExistingBetInMarket &&
-        Number.isFinite(requestedStake) &&
-        requestedStake > availableBalance
+        Number.isFinite(requiredAmount) &&
+        requiredAmount > availableBalance
       ) {
         toast.error(
           <ExposureToast
@@ -657,6 +681,16 @@ const BetBox = (props) => {
         dispatch(updateExposureBalance(nextExposure));
       }
 
+      if (currentUserId) {
+        fetchuserdata(currentUserId)
+          .then((res) => {
+            if (res?.success && res?.data?.userdata) {
+              dispatch(setUserData(res.data.userdata));
+            }
+          })
+          .catch(() => {});
+      }
+
       toast.success(
         <ExposureToast
           type="success"
@@ -667,7 +701,12 @@ const BetBox = (props) => {
       handleCancel();
     } catch (error) {
       console.error("Place bet error:", error);
-      // toast.error("Something went wrong while placing bet");
+      toast.error(
+        <ExposureToast
+          type="error"
+          subtitle={error?.message || "Something went wrong while placing bet"}
+        />,
+      );
       handleCancel();
     } finally {
       setLoading(false);

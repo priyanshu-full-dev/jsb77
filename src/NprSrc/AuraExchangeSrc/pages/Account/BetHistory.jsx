@@ -2,13 +2,13 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { getSettledBets } from "../../../../api";
 import Loader from "../../../../utils/Loader";
 import CommonTable from "../../components/TableComponent/TableComponent";
-import { toast } from "react-toastify";
 import { getUserId } from "../../../../utils/helper/commonSelectors";
 import { useSelector } from "react-redux";
 import AuraDatePicker from "../../components/AuraDatePicker/AuraDatePicker";
 
 const pad = (n) => String(n).padStart(2, "0");
-const formatYYYYMMDD = (d) => d.toISOString().split("T")[0];
+const formatYYYYMMDD = (d) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 const getISTToday = () => {
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -36,8 +36,12 @@ const istDateToUTCZ = (dateStr, hour = 0, minute = 0, second = 0) => {
 };
 
 const BetHistory = () => {
+  const isUserSelectedSource =
+    typeof window !== "undefined" &&
+    sessionStorage.getItem("bh_isUserSelected") === "1";
+
   const savedSource =
-    typeof window !== "undefined"
+    isUserSelectedSource && typeof window !== "undefined"
       ? sessionStorage.getItem("bh_dataSource") || ""
       : "";
   const [dataSource, setDataSource] = useState(savedSource);
@@ -50,7 +54,7 @@ const BetHistory = () => {
   const initialEnd = istToday;
   const initialStart = (() => {
     const d = new Date(istToday + "T00:00:00");
-    d.setDate(d.getDate() - 3);
+    d.setDate(d.getDate() - 1);
     return formatYYYYMMDD(d);
   })();
 
@@ -72,9 +76,27 @@ const BetHistory = () => {
   // In fetchSettledBets, setPageLoading(true) at start, false at end
   // Then show spinner in table when pageLoading
   // Date range handling (no Int Casino special case now)
+  const handleDataSourceChange = (newSource) => {
+    setDataSource(newSource);
+    if (typeof window !== "undefined") {
+      if (newSource) {
+        sessionStorage.setItem("bh_dataSource", newSource);
+        sessionStorage.setItem("bh_isUserSelected", "1");
+      } else {
+        sessionStorage.removeItem("bh_dataSource");
+        sessionStorage.removeItem("bh_isUserSelected");
+      }
+    }
+  };
+
   useEffect(() => {
-    if (typeof window !== "undefined" && dataSource) {
-      sessionStorage.setItem("bh_dataSource", dataSource);
+    if (typeof window !== "undefined") {
+      if (dataSource) {
+        sessionStorage.setItem("bh_dataSource", dataSource);
+      } else {
+        sessionStorage.removeItem("bh_dataSource");
+        sessionStorage.removeItem("bh_isUserSelected");
+      }
     }
     const todayStr = getISTToday();
 
@@ -93,7 +115,7 @@ const BetHistory = () => {
       setEndDate(todayStr);
     } else {
       const d = new Date(todayStr + "T00:00:00");
-      d.setDate(d.getDate() - 3);
+      d.setDate(d.getDate() - 1);
       setStartDate(formatYYYYMMDD(d));
       setEndDate(todayStr);
     }
@@ -202,10 +224,7 @@ const BetHistory = () => {
   }, [dataSource]);
 
   const handleGetHistory = () => {
-    if (dataSource === "") {
-      toast.error("Please select data source");
-      return;
-    }
+    if (!dataSource) return;
     setCurrentPage(1);
     fetchSettledBets({ page: 1 });
   };
@@ -278,7 +297,7 @@ const BetHistory = () => {
           <div>
             <select
               value={dataSource}
-              onChange={(e) => setDataSource(e.target.value)}
+              onChange={(e) => handleDataSourceChange(e.target.value)}
               className="w-full h-[32px] px-2 bg-white border border-[#b8c2c6] rounded-[3px] text-[13px] text-[#333] focus:outline-none cursor-pointer"
             >
               <option value="">Data Source</option>
@@ -322,14 +341,16 @@ const BetHistory = () => {
         <AuraDatePicker
           value={startDate}
           onChange={(e) => setStartDate(e.target.value)}
-          placeholder="YYYY-MM-DD"
+          placeholder="DD-MM-YYYY"
+          displayFormat="DD-MM-YYYY"
         />
 
         {/* Row 4: End Date */}
         <AuraDatePicker
           value={endDate}
           onChange={(e) => setEndDate(e.target.value)}
-          placeholder="YYYY-MM-DD"
+          placeholder="DD-MM-YYYY"
+          displayFormat="DD-MM-YYYY"
         />
 
         {/* Row 5: Get History Button */}
@@ -337,14 +358,17 @@ const BetHistory = () => {
           <button
             type="button"
             onClick={handleGetHistory}
-            disabled={loading}
-            className={`h-[32px] w-[178px] text-white font-bold text-[13.5px] rounded-[3px] transition-colors cursor-pointer inline-flex items-center justify-center shadow-sm hover:brightness-110 active:brightness-90 ${loading ? "opacity-50 cursor-not-allowed" : ""
-              }`}
+            disabled={loading || !dataSource}
+            className={`h-[32px] w-[178px] text-white font-bold text-[13.5px] rounded-[3px] transition-colors inline-flex items-center justify-center shadow-sm ${
+              loading || !dataSource
+                ? "opacity-[0.65] cursor-not-allowed"
+                : "cursor-pointer hover:brightness-110 active:brightness-90"
+            }`}
             style={{
               background: "linear-gradient(-180deg, #2E4B5E 0%, #243A48 82%)",
             }}
           >
-            {"Get History"}
+            Get History
           </button>
         </div>
 

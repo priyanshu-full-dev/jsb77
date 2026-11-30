@@ -41,7 +41,7 @@ const AuthBar = ({
           {/* 1. Login Button */}
           <button
             onClick={onOpenLogin}
-            className="flex-1 h-[42px] flex items-center justify-center bg-gradient-to-b from-[#ffffff] via-[#f1f6fe] to-[#cfdef5] hover:from-[#ffffff] hover:to-[#c4d6f0] text-[#072765] font-bold text-[16.5px] rounded-[5px] border-b-[3px] border-b-[#b0b8c6] shadow-[0_2px_4px_rgba(0,0,0,0.18)] transition transform active:scale-[0.98] cursor-pointer"
+            className="flex-1 h-[42px] flex items-center justify-center bg-gradient-to-b from-[#0158ec] via-[#024ecc] to-[#05317f] hover:from-[#0f62ee] hover:to-[#042a6d] text-white font-bold text-[16.5px] rounded-[5px] border-t border-t-[#2a8afc] border-b-[3px] border-b-[#062b6f] shadow-[0_2px_5px_rgba(0,0,0,0.28)] transition transform active:scale-[0.98] cursor-pointer"
           >
             {t("Login")}
           </button>

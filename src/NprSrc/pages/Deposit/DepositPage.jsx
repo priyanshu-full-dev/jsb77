@@ -217,7 +217,7 @@ const DepositPage = () => {
         {/* Exact Deposit Record Icon (Clipboard with circular upward arrow) */}
         <button
           type="button"
-          onClick={() => showToast("Viewing Deposit History...")}
+          onClick={() => navigate("/deposit-record")}
           className="p-1.5 text-white hover:opacity-80 active:scale-95 transition cursor-pointer flex items-center justify-center -mr-1"
           title="Deposit Records"
           aria-label="Deposit Records"

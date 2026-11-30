@@ -37,21 +37,34 @@ const UserSingleBet = () => {
     return num % 1 === 0 ? num.toString() : num.toString();
   };
 
-  const formatDateTime = (val) => {
-    if (!val) return "--";
+  const formatDateParts = (val) => {
+    if (!val) return { date: "--", time: "" };
     try {
       const d = new Date(val);
-      if (isNaN(d.getTime())) return String(val);
+      if (isNaN(d.getTime())) return { date: String(val), time: "" };
       const dd = String(d.getDate()).padStart(2, "0");
       const mm = String(d.getMonth() + 1).padStart(2, "0");
       const yyyy = d.getFullYear();
       const hh = String(d.getHours()).padStart(2, "0");
       const min = String(d.getMinutes()).padStart(2, "0");
       const ss = String(d.getSeconds()).padStart(2, "0");
-      return `${dd}-${mm}-${yyyy} ${hh}:${min}:${ss}`;
+      return {
+        date: `${dd}-${mm}-${yyyy}`,
+        time: `${hh}:${min}:${ss}`,
+      };
     } catch {
-      return String(val);
+      return { date: String(val), time: "" };
     }
+  };
+
+  const renderStackedDateTime = (val) => {
+    const { date, time } = formatDateParts(val);
+    return (
+      <div className="flex flex-col items-center leading-snug whitespace-nowrap">
+        <span>{date}</span>
+        {time ? <span>{time}</span> : null}
+      </div>
+    );
   };
 
   const HighlightHR = ({ value }) => {
@@ -70,8 +83,8 @@ const UserSingleBet = () => {
           <span
             className={
               num > 0
-                ? "text-[#188c3a] font-bold"
-                : "text-[#d0021b] font-bold"
+                ? "text-[#188c3a] font-normal"
+                : "text-[#d0021b] font-normal"
             }
           >
             {num % 1 === 0 ? num.toString() : num.toFixed(2)}
@@ -85,8 +98,8 @@ const UserSingleBet = () => {
     const sub = match[2];
 
     return (
-      <span className="font-bold">
-        <span className="text-[#188c3a]">{main}</span>{" "}
+      <span className="font-normal">
+        <span className="text-[#188c3a] mr-1">{main}</span>{" "}
         <span className="text-[#d0021b]">({sub})</span>
       </span>
     );
@@ -152,7 +165,7 @@ const UserSingleBet = () => {
           createdBy: item?.createdBy?.userName || "--",
           sportsName: capitalizeWords(item?.sportsName || urlSportName),
           event: item?.event || item?.eventName || "--",
-          market: item?.market || item?.markettype || "--",
+          market: item?.markettype || "--",
           selection: item?.selection || item?.runnerName || "--",
           type: normalizedType,
           isBack,
@@ -369,8 +382,8 @@ const UserSingleBet = () => {
                     <th
                       className="px-2 py-2.5 text-center text-black font-bold text-[13px] select-none"
                       style={{
-                        width: "12%",
-                        minWidth: "130px",
+                        width: "10%",
+                        minWidth: "105px",
                         borderRight: "1px solid #c8ced3",
                         borderBottom: "1px solid #c8ced3",
                       }}
@@ -383,8 +396,8 @@ const UserSingleBet = () => {
                     <th
                       className="px-2 py-2.5 text-center text-black font-bold text-[13px] select-none"
                       style={{
-                        width: "12%",
-                        minWidth: "130px",
+                        width: "10%",
+                        minWidth: "95px",
                         borderBottom: "1px solid #c8ced3",
                       }}
                       scope="col"
@@ -511,25 +524,25 @@ const UserSingleBet = () => {
 
                           {/* 9. Place Date */}
                           <td
-                            className="px-2 py-2.5 text-center font-normal whitespace-nowrap"
+                            className="px-2 py-2.5 text-center font-normal"
                             style={{
                               backgroundColor: rowBgColor,
                               borderRight: cellBorder,
                               borderBottom: cellBorder,
                             }}
                           >
-                            {formatDateTime(row.createdAt)}
+                            {renderStackedDateTime(row.createdAt)}
                           </td>
 
                           {/* 10. Match Date */}
                           <td
-                            className="px-2 py-2.5 text-center font-normal whitespace-nowrap"
+                            className="px-2 py-2.5 text-center font-normal"
                             style={{
                               backgroundColor: rowBgColor,
                               borderBottom: cellBorder,
                             }}
                           >
-                            {formatDateTime(row.settledAt)}
+                            {renderStackedDateTime(row.settledAt)}
                           </td>
                         </tr>
                       );

@@ -5,6 +5,8 @@ import MobileBottomNavbar from "../../components/Header/MobileBottomNavbar";
 import {
   subscribeToMatchData,
   subscribeToAuraEventsData,
+  subscribeToJoinProfileRoom,
+  subscribeToJoinMyBets,
 } from "../../../../socketClient";
 import { isMobile } from "react-device-detect";
 import useTrackPreviousRoute from "../../../../hooks/useTrackPreviousRoute";
@@ -91,7 +93,18 @@ function Home() {
 
   const dispatch = useDispatch();
 
-  // ==================== Password Modal ====================
+  // ==================== Password Modal & Profile Socket ====================
+
+  useEffect(() => {
+    const activeUserId = userId || userData?._id || userData?.userId || userData?.id;
+    if (!activeUserId) return;
+    const unsubProfile = subscribeToJoinProfileRoom(activeUserId);
+    const unsubBets = subscribeToJoinMyBets(activeUserId);
+    return () => {
+      if (typeof unsubProfile === "function") unsubProfile();
+      if (typeof unsubBets === "function") unsubBets();
+    };
+  }, [userId, userData?._id, userData?.userId, userData?.id]);
 
   useEffect(() => {
     if (

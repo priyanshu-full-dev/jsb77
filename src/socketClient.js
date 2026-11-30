@@ -1415,7 +1415,7 @@ export const placeBet = async (betData) => {
     return;
   }
 
-  const state = store?.getState();
+  const state = safeGetState();
   const {
     minBet: globalMin,
     maxBet: globalMax,

@@ -1,6 +1,22 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 import { useLanguage } from "../../context/LanguageContext";
+import {
+  getUserData,
+  getUserId,
+  selectDomainID,
+  selectUserAvailableBalance,
+} from "../../../utils/helper/commonSelectors";
+import {
+  createAccount,
+  getAllAccounts,
+  deleteAccount,
+  createwithdraw,
+  fetchuserdata,
+} from "../../../api/index";
+import { setUserData } from "../../../redux/slices/userSlice";
+import { toast } from "react-toastify";
 import {
   FaChevronLeft,
   FaChevronRight,
@@ -13,75 +29,104 @@ import {
   FaUniversity,
   FaCreditCard,
   FaCheckCircle,
+  FaTrash,
 } from "react-icons/fa";
 
 const withdrawalTabs = [
   {
-    id: "bank",
-    label: "Bank Accounts",
+    id: "Savings",
+    label: "Savings",
     iconBg: "bg-[#0088ff]",
-    type: "bank",
   },
   {
-    id: "ewallet",
-    label: "E wallet",
+    id: "Current",
+    label: "Current",
     iconBg: "bg-[#e91e63]",
-    type: "ewallet",
   },
   {
-    id: "crypto",
-    label: "Crypto Wallet",
+    id: "UPI",
+    label: "UPI",
     iconBg: "bg-[#f59e0b]",
-    type: "crypto",
   },
 ];
-
-const popularNepalBanks = [
-  "NIC Asia Bank",
-  "Nabil Bank",
-  "Global IME Bank",
-  "Rastriya Banijya Bank",
-  "Nepal Investment Mega Bank",
-  "Standard Chartered Bank Nepal",
-  "Himalayan Bank",
-  "Sanima Bank",
-  "Prabhu Bank",
-  "Everest Bank",
-];
-
-const popularEwallets = ["eSewa", "Khalti", "IME Pay", "Prabhu Pay"];
 
 const WithdrawalPage = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const context = useOutletContext() || {};
   const { user, onRefreshBalance } = context;
   const { t } = useLanguage();
 
-  const [activeTab, setActiveTab] = useState("bank");
+  const userData = useSelector(getUserData());
+  const userId = useSelector(getUserId()) || user?._id || localStorage.getItem("userId") || "";
+  const domainId = useSelector(selectDomainID());
+  const admindomainId = useSelector(
+    (state) => state?.site?.siteDetails?.admindomainName?._id,
+  );
+  const reduxAvailable = useSelector(selectUserAvailableBalance());
+  const mainBalance = Number(reduxAvailable ?? userData?.availableBalance ?? user?.balance ?? 0);
+  const exposure = Number(userData?.exposure ?? 0);
+  const availableAmount = Math.max(0, mainBalance - exposure);
+
+  const [activeTab, setActiveTab] = useState("Savings");
   const [amount, setAmount] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
 
-  // Linked accounts state
-  const [linkedBanks, setLinkedBanks] = useState([]);
+  // Linked accounts & transactions state (Aura API)
+  const [accounts, setAccounts] = useState([]);
+  const [selectedAccountId, setSelectedAccountId] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
 
-  // New account form
-  const [newBankName, setNewBankName] = useState("NIC Asia Bank");
-  const [newAccountName, setNewAccountName] = useState(user?.username || "prish07");
-  const [newAccountNumber, setNewAccountNumber] = useState("");
-  const [newBranch, setNewBranch] = useState("");
+  // Add Account form state (3 options: Savings, Current, UPI)
+  const [formData, setFormData] = useState({
+    accountType: "Savings",
+    accountHolderName: "",
+    accountNumber: "",
+    ifscCode: "",
+    withdrawPassword: "",
+  });
 
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(""), 2200);
   };
 
+  const fetchAccounts = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const response = await getAllAccounts(userId);
+      const data = response?.data?.data || response?.data || [];
+      if (Array.isArray(data)) {
+        setAccounts(data);
+        const firstForTab = data.find((a) => a.accountType === activeTab) || data[0];
+        if (firstForTab?._id) {
+          setSelectedAccountId((prev) => prev || firstForTab._id);
+        }
+      } else {
+        setAccounts([]);
+      }
+    } catch {
+      setAccounts([]);
+    }
+  }, [userId, activeTab]);
+
+  useEffect(() => {
+    fetchAccounts();
+  }, [fetchAccounts]);
+
   const handleRefreshBalance = async () => {
     setIsRefreshing(true);
     try {
+      if (userId) {
+        const res = await fetchuserdata(userId);
+        if (res?.success && res?.data?.userdata) {
+          dispatch(setUserData(res.data.userdata));
+        }
+      }
       if (onRefreshBalance) {
         await onRefreshBalance();
       }
@@ -93,54 +138,129 @@ const WithdrawalPage = () => {
     }
   };
 
-  const handleAddAccount = (e) => {
-    e.preventDefault();
-    if (!newAccountNumber.trim()) {
-      showToast("Please enter an account number");
-      return;
-    }
-    const newAcc = {
-      id: Date.now(),
-      type: activeTab,
-      bankName: activeTab === "bank" ? newBankName : activeTab === "ewallet" ? newBankName : "USDT TRC20",
-      accountName: newAccountName,
-      accountNumber: newAccountNumber,
-      branch: newBranch || "Kathmandu",
-    };
-    setLinkedBanks([...linkedBanks, newAcc]);
-    setShowAddModal(false);
-    setNewAccountNumber("");
-    setNewBranch("");
-    showToast("Account successfully linked!");
+  const handleOpenAddModal = () => {
+    setFormData({
+      accountType: activeTab,
+      accountHolderName: "",
+      accountNumber: "",
+      ifscCode: "",
+      withdrawPassword: "",
+    });
+    setShowAddModal(true);
   };
 
-  const handleSubmitWithdrawal = (e) => {
+  const handleAddAccount = async (e) => {
     e.preventDefault();
-    const numAmount = parseFloat(amount);
-    if (!numAmount || numAmount < 5000) {
-      showToast("Minimum withdrawal is Rs 5,000");
+    if (!formData.accountType) {
+      toast.error("Please select account type");
       return;
     }
-    if (numAmount > 1000000) {
-      showToast("Maximum withdrawal is Rs 1,000,000");
+    if (!formData.accountHolderName.trim() || !formData.accountNumber.trim()) {
+      toast.error("Please fill all required account details");
+      return;
+    }
+    try {
+      setLoading(true);
+      const response = await createAccount({
+        ...formData,
+        mobileNo: userData?.mobile || "",
+        domainId: domainId || "",
+        userId,
+      });
+      if (response?.success === true) {
+        setShowAddModal(false);
+        setActiveTab(formData.accountType);
+        toast.success(response?.data?.message || "Account created successfully");
+        await fetchAccounts();
+      } else {
+        throw new Error(response?.data?.message || response?.message || "Failed to create account");
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.message || "Failed to create account");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRemoveAccount = async (id, e) => {
+    e?.stopPropagation();
+    try {
+      setLoading(true);
+      const response = await deleteAccount(id);
+      if (!response?.success) {
+        toast.error(response?.data?.message || "Failed to delete account");
+        return;
+      }
+      setAccounts((prev) => prev.filter((a) => a._id !== id));
+      if (selectedAccountId === id) {
+        setSelectedAccountId("");
+      }
+      toast.success("Account deleted successfully");
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.message || "Failed to delete account");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmitWithdrawal = async (e) => {
+    e.preventDefault();
+    const numAmount = parseFloat(amount);
+    if (!numAmount || numAmount <= 0) {
+      toast.error("Please enter a valid withdrawal amount");
+      return;
+    }
+    if (numAmount > availableAmount) {
+      toast.error("Insufficient balance for withdrawal");
       return;
     }
     if (!password) {
-      showToast("Please enter your transaction password");
-      return;
-    }
-    if (linkedBanks.length === 0) {
-      showToast("Please link a bank account or e-wallet first");
-      setShowAddModal(true);
+      toast.error("Please enter your withdrawal password");
       return;
     }
 
-    showToast(`Withdrawal request of Rs ${numAmount.toLocaleString()} submitted!`);
-    setAmount("");
-    setPassword("");
+    const filteredForTab = accounts.filter((a) => a.accountType === activeTab);
+    const targetAccountId = selectedAccountId || filteredForTab[0]?._id || accounts[0]?._id;
+    if (!targetAccountId) {
+      toast.error("Please add/select an account first");
+      handleOpenAddModal();
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const uuid = crypto.randomUUID();
+      const response = await createwithdraw({
+        UTR: uuid,
+        accountId: targetAccountId,
+        withdrawAmount: numAmount,
+        userId,
+        domainId: admindomainId || domainId || "",
+        withdrawPassword: password,
+      });
+      if (response?.success === true) {
+        toast.success(response?.data?.message || "Withdrawal request created successfully");
+        setAmount("");
+        setPassword("");
+        await handleRefreshBalance();
+      } else {
+        throw new Error(response?.data?.message || response?.message || "Failed to create withdrawal");
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.message || "Failed to create withdrawal");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const isFormValid = parseFloat(amount) >= 5000 && parseFloat(amount) <= 1000000 && password.length >= 4;
+  const filteredAccounts = accounts.filter(
+    (acc) => acc.accountType?.toLowerCase() === activeTab.toLowerCase(),
+  );
+  const isFormValid =
+    parseFloat(amount) > 0 &&
+    parseFloat(amount) <= availableAmount &&
+    password.length >= 1 &&
+    !loading;
 
   return (
     <div className="min-h-screen bg-white text-[#1e293b] pb-12 select-none">
@@ -155,11 +275,10 @@ const WithdrawalPage = () => {
         </button>
         <h1 className="font-bold text-[17px] tracking-tight">{t("Withdrawal")}</h1>
         <button
-          onClick={() => showToast("Opening withdrawal records...")}
+          onClick={() => navigate("/withdrawal-record")}
           className="w-8 h-8 flex items-center justify-center text-white hover:opacity-80 active:scale-95 transition cursor-pointer"
           title="Withdrawal Records"
         >
-          {/* Clipboard with down arrow icon */}
           <svg viewBox="0 0 24 24" className="w-[21px] h-[21px] fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
             <rect x="8" y="2" width="8" height="4" rx="1" />
@@ -170,7 +289,7 @@ const WithdrawalPage = () => {
         </button>
       </header>
 
-      {/* 2. Withdrawal Method Tabs */}
+      {/* 2. Withdrawal Method Tabs (3 Options: Savings, Current, UPI) */}
       <div className="border-b border-gray-100 px-3 flex items-center justify-between overflow-x-auto npr-no-scrollbar">
         <div className="flex items-center gap-6">
           {withdrawalTabs.map((tab) => {
@@ -179,28 +298,26 @@ const WithdrawalPage = () => {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`py-2.5 flex items-center gap-2 relative transition cursor-pointer ${isActive ? "text-[#e53935]" : "text-[#475569] hover:text-[#1e293b]"
-                  }`}
+                className={`py-2.5 flex items-center gap-2 relative transition cursor-pointer ${
+                  isActive ? "text-[#e53935]" : "text-[#475569] hover:text-[#1e293b]"
+                }`}
               >
-                {/* Method Icon Circle */}
                 <div
                   className={`w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 shadow-2xs ${tab.iconBg}`}
                 >
-                  {tab.id === "bank" ? (
+                  {tab.id === "Savings" ? (
                     <FaCreditCard size={13} />
-                  ) : tab.id === "ewallet" ? (
-                    <span className="font-bold text-[10px] tracking-tighter">ec</span>
+                  ) : tab.id === "Current" ? (
+                    <FaUniversity size={13} />
                   ) : (
-                    <span className="font-bold text-[11px]">₿</span>
+                    <span className="font-bold text-[10px] tracking-tighter">UPI</span>
                   )}
                 </div>
 
-                {/* Tab Label */}
                 <span className={`text-[13px] leading-tight text-left ${isActive ? "font-bold" : "font-semibold"}`}>
                   {t(tab.label)}
                 </span>
 
-                {/* Active Red Bottom Underline Bar */}
                 {isActive && (
                   <div className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#e53935] rounded-full" />
                 )}
@@ -209,48 +326,60 @@ const WithdrawalPage = () => {
           })}
         </div>
 
-        {/* Right Double Chevron */}
         <div className="text-[#0088ff] pl-2 font-bold flex items-center text-sm cursor-pointer">
           <FaChevronRight size={11} className="-mr-1.5" />
           <FaChevronRight size={11} />
         </div>
       </div>
 
-      {/* 3. Bank Accounts / Cards Section */}
+      {/* 3. Linked Accounts Section */}
       <div className="p-4 relative">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[#475569] font-bold text-[14px]">
-            {activeTab === "bank"
-              ? `My bank accounts(${linkedBanks.filter((b) => b.type === "bank").length}/3)`
-              : activeTab === "ewallet"
-                ? `My e-wallets(${linkedBanks.filter((b) => b.type === "ewallet").length}/3)`
-                : `My crypto wallets(${linkedBanks.filter((b) => b.type === "crypto").length}/3)`}
+            {`${activeTab} Accounts (${filteredAccounts.length})`}
           </span>
         </div>
 
-        {/* Linked Cards Display or Empty State Illustration */}
-        {linkedBanks.filter((b) => b.type === activeTab).length > 0 ? (
+        {filteredAccounts.length > 0 ? (
           <div className="space-y-2.5 my-3">
-            {linkedBanks
-              .filter((b) => b.type === activeTab)
-              .map((acc) => (
+            {filteredAccounts.map((acc) => {
+              const isSelected = selectedAccountId === acc._id || (!selectedAccountId && filteredAccounts[0]?._id === acc._id);
+              return (
                 <div
-                  key={acc.id}
-                  className="bg-gradient-to-r from-[#1e3c72] to-[#2a5298] text-white rounded-[14px] p-4 shadow-sm relative overflow-hidden"
+                  key={acc._id}
+                  onClick={() => setSelectedAccountId(acc._id)}
+                  className={`bg-gradient-to-r from-[#1e3c72] to-[#2a5298] text-white rounded-[14px] p-4 shadow-sm relative overflow-hidden cursor-pointer border-2 transition ${
+                    isSelected ? "border-[#ffaa00]" : "border-transparent"
+                  }`}
                 >
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="font-extrabold text-sm">{acc.bankName}</span>
-                    <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-bold">Verified</span>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-extrabold text-sm">{acc.accountType}</span>
+                    <div className="flex items-center gap-2">
+                      {isSelected && (
+                        <span className="text-[10px] bg-emerald-500/90 px-2 py-0.5 rounded-full font-bold">
+                          Selected
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => handleRemoveAccount(acc._id, e)}
+                        className="text-white/80 hover:text-red-300 p-1 transition"
+                        title="Delete Account"
+                      >
+                        <FaTrash size={12} />
+                      </button>
+                    </div>
                   </div>
-                  <div className="text-lg font-mono tracking-widest my-1">
-                    •••• •••• •••• {acc.accountNumber.slice(-4) || "0000"}
+                  <div className="text-base font-mono tracking-wider my-1">
+                    {acc.accountNumber}
                   </div>
-                  <div className="flex justify-between items-center text-xs text-white/80 mt-2">
-                    <span>{acc.accountName}</span>
-                    <span>{acc.branch}</span>
+                  <div className="flex justify-between items-center text-xs text-white/85 mt-2">
+                    <span>{acc.accountHolderName}</span>
+                    {acc.ifscCode && <span>IFSC: {acc.ifscCode}</span>}
                   </div>
                 </div>
-              ))}
+              );
+            })}
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center my-2">
@@ -269,9 +398,9 @@ const WithdrawalPage = () => {
 
         {/* Floating Red Plus Button */}
         <button
-          onClick={() => setShowAddModal(true)}
+          onClick={handleOpenAddModal}
           className="absolute -bottom-5 right-4 w-11 h-11 rounded-full bg-[#ff0000] hover:bg-[#e60000] text-white flex items-center justify-center shadow-lg active:scale-90 transition z-10 cursor-pointer"
-          title="Add Bank Account"
+          title="Add Account"
         >
           <FaPlus size={18} />
         </button>
@@ -284,10 +413,10 @@ const WithdrawalPage = () => {
         <p>{t("Withdrawal time: 24 hours")}</p>
         <p>{t("Daily withdrawal 2 (Times), Remaining withdrawal 2 (Times)")}</p>
         <p className="text-[#0f172a] font-bold text-[13px] pt-0.5">
-          {t("Main Wallet")} :Rs {user?.balance || "0.00"}
+          {t("Main Wallet")} : Rs {mainBalance.toFixed(2)}
         </p>
         <p className="text-[#0f172a] font-bold text-[13px]">
-          {t("Available Amount")} : Rs {user?.balance || "0.00"}
+          {t("Available Amount")} : Rs {availableAmount.toFixed(2)}
         </p>
 
         {/* Refresh Balance Button */}
@@ -332,7 +461,7 @@ const WithdrawalPage = () => {
               type="number"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="5,000 ~ 1,000,000"
+              placeholder="Enter withdrawal amount"
               className="w-full text-sm font-semibold text-gray-800 placeholder-gray-400 focus:outline-hidden"
             />
             {amount && (
@@ -346,7 +475,6 @@ const WithdrawalPage = () => {
             )}
           </div>
 
-          {/* Floating Lucky Spin Wheel Badge on the right */}
           <div
             onClick={() => showToast("Lucky Spin available with deposit!")}
             className="absolute -right-2 -top-2 w-[46px] h-[46px] cursor-pointer hover:scale-105 active:scale-95 transition z-10"
@@ -382,7 +510,6 @@ const WithdrawalPage = () => {
             </button>
           </div>
 
-          {/* Floating Orange Down Arrow Badge */}
           <div className="absolute -right-1.5 -bottom-2 w-6 h-6 rounded-full bg-[#ff6b00] text-white flex items-center justify-center shadow-md pointer-events-none">
             <FaChevronDown size={11} />
           </div>
@@ -392,30 +519,24 @@ const WithdrawalPage = () => {
         <button
           type="submit"
           disabled={!isFormValid}
-          className={`w-full h-12 rounded-[10px] font-bold text-base mt-6 flex items-center justify-center transition shadow-sm ${isFormValid
+          className={`w-full h-12 rounded-[10px] font-bold text-base mt-6 flex items-center justify-center transition shadow-sm ${
+            isFormValid
               ? "bg-[#0047ba] hover:bg-[#003da5] text-white cursor-pointer active:scale-[0.99]"
               : "bg-[#d1d5db] text-white cursor-not-allowed"
-            }`}
+          }`}
         >
-          {t("Submit")}
+          {loading ? "Processing..." : t("Submit")}
         </button>
       </form>
 
-      {/* 6. Modal: Add Bank Account / E-Wallet */}
+      {/* 6. Modal: Add Account (3 Options: Savings, Current, UPI) */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fadeIn">
           <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden border border-gray-100 animate-scale-up">
-            {/* Modal Header */}
             <div className="bg-[#0047ba] px-4 py-3 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FaUniversity size={16} />
-                <h3 className="font-bold text-sm">
-                  {activeTab === "bank"
-                    ? t("Link Bank Account")
-                    : activeTab === "ewallet"
-                      ? t("Link E-Wallet")
-                      : t("Link Crypto Wallet")}
-                </h3>
+                <h3 className="font-bold text-sm">Add Account</h3>
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
@@ -425,34 +546,33 @@ const WithdrawalPage = () => {
               </button>
             </div>
 
-            {/* Modal Form */}
             <form onSubmit={handleAddAccount} className="p-4 space-y-3">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
-                  {activeTab === "bank" ? t("Select Bank") : activeTab === "ewallet" ? t("Select Wallet") : t("Crypto Network")}
+                  Account Type
                 </label>
                 <select
-                  value={newBankName}
-                  onChange={(e) => setNewBankName(e.target.value)}
+                  value={formData.accountType}
+                  onChange={(e) => setFormData({ ...formData, accountType: e.target.value })}
                   className="w-full h-10 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-hidden focus:border-[#0047ba]"
+                  required
                 >
-                  {(activeTab === "bank" ? popularNepalBanks : activeTab === "ewallet" ? popularEwallets : ["USDT (TRC20)", "USDT (ERC20)", "Bitcoin (BTC)"]).map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
+                  <option value="">---Select Account Type---</option>
+                  <option value="Savings">Savings</option>
+                  <option value="Current">Current</option>
+                  <option value="UPI">UPI</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
-                  {t("Account Holder Name")}
+                  Enter Name
                 </label>
                 <input
                   type="text"
-                  value={newAccountName}
-                  onChange={(e) => setNewAccountName(e.target.value)}
-                  placeholder={t("Full Legal Name")}
+                  value={formData.accountHolderName}
+                  onChange={(e) => setFormData({ ...formData, accountHolderName: e.target.value })}
+                  placeholder="Enter Name"
                   className="w-full h-10 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-hidden focus:border-[#0047ba]"
                   required
                 />
@@ -460,39 +580,54 @@ const WithdrawalPage = () => {
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">
-                  {activeTab === "bank" ? t("Bank Account Number") : activeTab === "ewallet" ? t("Mobile / Wallet ID") : t("Wallet Address")}
+                  {formData.accountType === "UPI" ? "Enter UPI ID" : "Enter Account Number"}
                 </label>
                 <input
                   type="text"
-                  value={newAccountNumber}
-                  onChange={(e) => setNewAccountNumber(e.target.value)}
-                  placeholder={activeTab === "bank" ? "e.g. 01234567890123" : "e.g. 9800000000"}
+                  value={formData.accountNumber}
+                  onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
+                  placeholder={formData.accountType === "UPI" ? "Enter UPI ID" : "Enter Account Number"}
                   className="w-full h-10 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-hidden focus:border-[#0047ba]"
                   required
                 />
               </div>
 
-              {activeTab === "bank" && (
+              {formData.accountType !== "UPI" && (
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">
-                    {t("Branch Name")}
+                    Enter IFSC Code
                   </label>
                   <input
                     type="text"
-                    value={newBranch}
-                    onChange={(e) => setNewBranch(e.target.value)}
-                    placeholder="e.g. New Road / Thamel"
+                    value={formData.ifscCode}
+                    onChange={(e) => setFormData({ ...formData, ifscCode: e.target.value })}
+                    placeholder="Enter IFSC Code"
                     className="w-full h-10 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-hidden focus:border-[#0047ba]"
                   />
                 </div>
               )}
 
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Enter Password
+                </label>
+                <input
+                  type="password"
+                  value={formData.withdrawPassword}
+                  onChange={(e) => setFormData({ ...formData, withdrawPassword: e.target.value })}
+                  placeholder="Enter Password"
+                  className="w-full h-10 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-hidden focus:border-[#0047ba]"
+                  required
+                />
+              </div>
+
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="w-full h-10 bg-[#0047ba] hover:bg-[#003da5] text-white font-bold text-xs rounded-lg transition shadow-sm active:scale-98"
+                  disabled={loading}
+                  className="w-full h-10 bg-[#0047ba] hover:bg-[#003da5] text-white font-bold text-xs rounded-lg transition shadow-sm active:scale-98 disabled:opacity-50"
                 >
-                  {t("Save & Link Account")}
+                  {loading ? "Saving..." : "Save"}
                 </button>
               </div>
             </form>
@@ -512,4 +647,3 @@ const WithdrawalPage = () => {
 };
 
 export default WithdrawalPage;
-

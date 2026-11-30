@@ -29,6 +29,13 @@ const userSlice = createSlice({
 
     setUserData(state, action) {
       state.userData = action.payload;
+      try {
+        if (typeof window !== "undefined" && window.localStorage && action.payload) {
+          localStorage.setItem("userData", JSON.stringify(action.payload));
+        }
+      } catch {
+        // ignore storage error
+      }
     },
 
     setUserFirstLogin(state, action) {
@@ -49,18 +56,39 @@ const userSlice = createSlice({
     updateAvailableBalance(state, action) {
       if (state.userData) {
         state.userData.availableBalance = action.payload;
+        try {
+          if (typeof window !== "undefined" && window.localStorage) {
+            localStorage.setItem("userData", JSON.stringify(state.userData));
+          }
+        } catch {
+          // ignore storage error
+        }
       }
     },
 
     updateUserCasinoBalance(state, action) {
       if (state.userData) {
         state.userData.casinoBalance = action.payload;
+        try {
+          if (typeof window !== "undefined" && window.localStorage) {
+            localStorage.setItem("userData", JSON.stringify(state.userData));
+          }
+        } catch {
+          // ignore storage error
+        }
       }
     },
 
     updateExposureBalance(state, action) {
       if (state.userData) {
         state.userData.exposure = action.payload;
+        try {
+          if (typeof window !== "undefined" && window.localStorage) {
+            localStorage.setItem("userData", JSON.stringify(state.userData));
+          }
+        } catch {
+          // ignore storage error
+        }
       }
     },
 

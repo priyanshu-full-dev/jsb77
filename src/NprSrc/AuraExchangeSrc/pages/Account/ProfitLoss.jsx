@@ -9,7 +9,8 @@ import CommonTable from "../../components/TableComponent/TableComponent";
 import AuraDatePicker from "../../components/AuraDatePicker/AuraDatePicker";
 
 const pad = (n) => String(n).padStart(2, "0");
-const formatYYYYMMDD = (d) => d.toISOString().split("T")[0];
+const formatYYYYMMDD = (d) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 const getISTToday = () => {
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -46,14 +47,16 @@ const ProfitLoss = () => {
   const urlStartDate = searchParams.get("startDate") || "";
   const urlEndDate = searchParams.get("endDate") || "";
 
+  const isUserSelectedSource =
+    typeof window !== "undefined" &&
+    sessionStorage.getItem("pl_isUserSelected") === "1";
+
   const savedDataSource =
     urlDataSource ||
-    (typeof window !== "undefined"
+    (isUserSelectedSource
       ? sessionStorage.getItem("pl_dataSource") || ""
       : "");
-  const [dataSource, setDataSource] = useState(
-    savedDataSource || (level !== "sport" ? "Old Data" : "Live Data"),
-  );
+  const [dataSource, setDataSource] = useState(savedDataSource);
 
   const topHeaderColor = useSelector(selectSite())?.headerColor || {
     start: "#2E4B5E",
@@ -84,26 +87,26 @@ const ProfitLoss = () => {
       return { start: formatYYYYMMDD(d), end: todayStr };
     } else {
       const d = new Date(todayStr + "T00:00:00");
-      d.setDate(d.getDate() - 7);
+      d.setDate(d.getDate() - 1);
       return { start: formatYYYYMMDD(d), end: todayStr };
     }
   };
 
   const savedStart =
     urlStartDate ||
-    (typeof window !== "undefined"
+    (isUserSelectedSource && typeof window !== "undefined"
       ? sessionStorage.getItem("pl_startDate") || ""
       : "");
   const savedEnd =
     urlEndDate ||
-    (typeof window !== "undefined"
+    (isUserSelectedSource && typeof window !== "undefined"
       ? sessionStorage.getItem("pl_endDate") || ""
       : "");
 
   const initialDates =
     savedStart && savedEnd
       ? { start: savedStart, end: savedEnd }
-      : getDatesForSource(savedDataSource || (level !== "sport" ? "Old Data" : "Live Data"));
+      : getDatesForSource(savedDataSource || (level !== "sport" ? "Old Data" : ""));
 
   const [startDateLocal, setStartDateLocal] = useState(initialDates.start);
   const [endDateLocal, setEndDateLocal] = useState(initialDates.end);
@@ -125,21 +128,30 @@ const ProfitLoss = () => {
 
   const handleDataSourceChange = (newSource) => {
     setDataSource(newSource);
-    if (newSource) {
-      const dates = getDatesForSource(newSource);
-      setStartDateLocal(dates.start);
-      setEndDateLocal(dates.end);
-      if (typeof window !== "undefined") {
+    const dates = getDatesForSource(newSource);
+    setStartDateLocal(dates.start);
+    setEndDateLocal(dates.end);
+    if (typeof window !== "undefined") {
+      if (newSource) {
         sessionStorage.setItem("pl_dataSource", newSource);
-        sessionStorage.setItem("pl_startDate", dates.start);
-        sessionStorage.setItem("pl_endDate", dates.end);
+        sessionStorage.setItem("pl_isUserSelected", "1");
+      } else {
+        sessionStorage.removeItem("pl_dataSource");
+        sessionStorage.removeItem("pl_isUserSelected");
       }
+      sessionStorage.setItem("pl_startDate", dates.start);
+      sessionStorage.setItem("pl_endDate", dates.end);
     }
   };
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      if (dataSource) sessionStorage.setItem("pl_dataSource", dataSource);
+      if (dataSource) {
+        sessionStorage.setItem("pl_dataSource", dataSource);
+      } else {
+        sessionStorage.removeItem("pl_dataSource");
+        sessionStorage.removeItem("pl_isUserSelected");
+      }
       if (startDateLocal) sessionStorage.setItem("pl_startDate", startDateLocal);
       if (endDateLocal) sessionStorage.setItem("pl_endDate", endDateLocal);
     }
@@ -194,10 +206,15 @@ const ProfitLoss = () => {
               String(row.market || "").trim().toLowerCase().startsWith("fancy") ||
               String(row.marketName || "").trim().toLowerCase().startsWith("fancy");
 
-            // For fancy bets, use a unique key so they are NEVER merged
+            // For fancy bets, use a unique key so they are NEVER merged.
+            // For non-fancy bets, include marketId so separate rounds (e.g. Casino) remain distinct rows.
+            const rawMarketId =
+              row.marketId || row.market_id || row.roundId || "";
             const groupKey = isFancy
               ? `fancy_${row.betId || row._id || row.id || idx}_${idx}`
-              : rawMarket;
+              : rawMarketId
+                ? `${rawMarket}_${rawMarketId}`
+                : rawMarket;
 
             const displayMarket = isFancy
               ? (row.selection || (row.marketName && String(row.marketName).trim().toLowerCase() !== "fancy" ? row.marketName : rawMarket))
@@ -209,7 +226,7 @@ const ProfitLoss = () => {
             if (!marketMap.has(groupKey)) {
               marketMap.set(groupKey, {
                 ...row,
-                id: row.betId || row._id || row.marketId || idx,
+                id: row.betId || row._id || rawMarketId || idx,
                 sportName: row.sportName || row.sport || selectedSport,
                 eventName: row.eventName || row.event || selectedEvent,
                 market: displayMarket,
@@ -218,17 +235,21 @@ const ProfitLoss = () => {
                   row.winnerResult || row.result || row.winner || "--",
                 profitLoss: pl,
                 superCommission: comm,
+                totalPL: Number((pl - comm).toFixed(2)),
                 settledAt: row.settledAt || row.settleTime || row.createdAt,
                 userId: row.userId,
                 userName: row.userName,
                 eventId: row.eventId,
-                marketId: row.marketId,
+                marketId: rawMarketId,
                 betId: row.betId || row._id,
               });
             } else {
               const existing = marketMap.get(groupKey);
               existing.profitLoss += pl;
               existing.superCommission += comm;
+              existing.totalPL = Number(
+                (existing.profitLoss - existing.superCommission).toFixed(2),
+              );
               if (
                 (!existing.winnerResult || existing.winnerResult === "--") &&
                 (row.winnerResult || row.result || row.winner)
@@ -253,15 +274,24 @@ const ProfitLoss = () => {
           );
           setCurrentPage(1);
         } else {
-          const transformed = apiData.map((row, idx) => ({
-            ...row,
-            id: row._id || idx,
-            sportName: row.sportName || row.sport || "--",
-            eventName: row.eventName || row.event || "--",
-            market: row.market || row.markettype || "--",
-            profitLoss: Number(row.playerProfitLoss || 0).toFixed(2),
-            settledAt: row.settledAt,
-          }));
+          const transformed = apiData.map((row, idx) => {
+            const plVal = Number(row.playerProfitLoss ?? row.profitLoss ?? 0);
+            const commVal = Number(row.superCommission ?? row.commission ?? 0);
+            const totalVal = Number(
+              row.totalPL ?? row.totalProfitLoss ?? (plVal - commVal),
+            );
+            return {
+              ...row,
+              id: row._id || idx,
+              sportName: row.sportName || row.sport || "--",
+              eventName: row.eventName || row.event || "--",
+              market: row.market || row.markettype || "--",
+              profitLoss: plVal,
+              superCommission: commVal,
+              totalPL: totalVal,
+              settledAt: row.settledAt,
+            };
+          });
 
           setTransactions(transformed);
           setTotalItems(pagination.total || pagination.totalItems || 0);
@@ -286,12 +316,10 @@ const ProfitLoss = () => {
     ],
   );
 
-  // Reset page to 1 when any filter changes, and fetch on mount/refresh
+  // Reset page to 1 when any filter changes, and fetch upfront on mount/refresh
   useEffect(() => {
-    if (dataSource || level !== "sport") {
-      setCurrentPage(1);
-      getProfitLossSummary(1);
-    }
+    setCurrentPage(1);
+    getProfitLossSummary(1);
   }, [
     dataSource,
     startDateLocal,
@@ -322,6 +350,7 @@ const ProfitLoss = () => {
   };
 
   const handleGetHistory = () => {
+    if (!dataSource) return;
     setCurrentPage(1);
     getProfitLossSummary(1);
   };
@@ -369,7 +398,7 @@ const ProfitLoss = () => {
   const formatPL = (val) => {
     const num = Number(val || 0);
     if (isNaN(num)) return "0";
-    return num % 1 === 0 ? num.toString() : num.toFixed(2);
+    return parseFloat(num.toFixed(2)).toString();
   };
 
   const formatSettleTime = (val) => {
@@ -397,9 +426,12 @@ const ProfitLoss = () => {
         (r) =>
           r.sportName?.toLowerCase().includes(q) ||
           r.eventName?.toLowerCase().includes(q) ||
+          String(r.marketId || "").toLowerCase().includes(q) ||
           r.market?.toLowerCase().includes(q) ||
           r.winnerResult?.toLowerCase().includes(q) ||
           String(r.profitLoss).includes(q) ||
+          String(r.superCommission).includes(q) ||
+          String(r.totalPL).includes(q) ||
           String(r.settledAt).includes(q),
       );
     }
@@ -407,7 +439,11 @@ const ProfitLoss = () => {
       list.sort((a, b) => {
         let valA = a[sortField];
         let valB = b[sortField];
-        if (sortField === "profitLoss" || sortField === "superCommission") {
+        if (
+          sortField === "profitLoss" ||
+          sortField === "superCommission" ||
+          sortField === "totalPL"
+        ) {
           valA = Number(valA || 0);
           valB = Number(valB || 0);
         } else {
@@ -480,14 +516,16 @@ const ProfitLoss = () => {
           <AuraDatePicker
             value={startDateLocal}
             onChange={(e) => setStartDateLocal(e.target.value)}
-            placeholder="YYYY-MM-DD"
+            placeholder="DD-MM-YYYY"
+            displayFormat="DD-MM-YYYY"
           />
 
           {/* Row 3: End Date */}
           <AuraDatePicker
             value={endDateLocal}
             onChange={(e) => setEndDateLocal(e.target.value)}
-            placeholder="YYYY-MM-DD"
+            placeholder="DD-MM-YYYY"
+            displayFormat="DD-MM-YYYY"
           />
 
           {/* Row 4: Get P&L Button */}
@@ -495,9 +533,11 @@ const ProfitLoss = () => {
             <button
               type="button"
               onClick={handleGetHistory}
-              disabled={loading}
-              className={`h-[32px] w-[178px] text-white font-bold text-[13.5px] rounded-[3px] transition-colors cursor-pointer inline-flex items-center justify-center shadow-sm hover:brightness-110 active:brightness-90 ${
-                loading ? "opacity-50 cursor-not-allowed" : ""
+              disabled={loading || !dataSource}
+              className={`h-[32px] w-[178px] text-white font-bold text-[13.5px] rounded-[3px] transition-colors inline-flex items-center justify-center shadow-sm ${
+                loading || !dataSource
+                  ? "opacity-[0.65] cursor-not-allowed"
+                  : "cursor-pointer hover:brightness-110 active:brightness-90"
               }`}
               style={{
                 background: "linear-gradient(-180deg, #2E4B5E 0%, #243A48 82%)",
@@ -579,18 +619,18 @@ const ProfitLoss = () => {
           </div>
 
           {/* Table Content */}
-          <div
-            className={`px-2 sm:px-4 pb-2 bg-white w-full ${
-              level === "market" ? "overflow-x-auto" : ""
-            }`}
-          >
+          <div className="px-2 sm:px-4 pb-2 bg-white w-full overflow-x-auto">
             <table
-              className={`w-full ${
-                level === "market" ? "min-w-[760px]" : "table-fixed"
-              }`}
+              className={`w-full ${level === "market" ? "" : "table-fixed"}`}
               style={{
                 borderCollapse: "collapse",
                 border: "1px solid #c8ced3",
+                minWidth:
+                  level === "market"
+                    ? "1000px"
+                    : level === "event"
+                      ? "700px"
+                      : "560px",
               }}
             >
               <thead>
@@ -599,9 +639,9 @@ const ProfitLoss = () => {
                     {/* 1. Sport Name */}
                     <th
                       onClick={() => handleSort("sportName")}
-                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none"
+                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap"
                       style={{
-                        width: "12%",
+                        width: "10%",
                         minWidth: "100px",
                         borderRight: "1px solid #c8ced3",
                         borderBottom: "1px solid #c8ced3",
@@ -636,9 +676,9 @@ const ProfitLoss = () => {
                     {/* 2. Event Name */}
                     <th
                       onClick={() => handleSort("eventName")}
-                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none"
+                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap"
                       style={{
-                        width: "22%",
+                        width: "18%",
                         minWidth: "160px",
                         borderRight: "1px solid #c8ced3",
                         borderBottom: "1px solid #c8ced3",
@@ -670,13 +710,50 @@ const ProfitLoss = () => {
                       </div>
                     </th>
 
-                    {/* 3. Market Name */}
+                    {/* 3. Market Id */}
+                    <th
+                      onClick={() => handleSort("marketId")}
+                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap"
+                      style={{
+                        width: "17%",
+                        minWidth: "170px",
+                        borderRight: "1px solid #c8ced3",
+                        borderBottom: "1px solid #c8ced3",
+                      }}
+                      scope="col"
+                    >
+                      <div className="flex items-center justify-center gap-1">
+                        <span>Market Id</span>
+                        <svg className="w-3 h-3.5 shrink-0" viewBox="0 0 24 24">
+                          <polygon
+                            points="12,4 5,11 19,11"
+                            fill={
+                              sortField === "marketId" &&
+                              sortDirection === "asc"
+                                ? "#222"
+                                : "#b0bcc2"
+                            }
+                          />
+                          <polygon
+                            points="12,20 5,13 19,13"
+                            fill={
+                              sortField === "marketId" &&
+                              sortDirection === "desc"
+                                ? "#222"
+                                : "#b0bcc2"
+                            }
+                          />
+                        </svg>
+                      </div>
+                    </th>
+
+                    {/* 4. Market Name */}
                     <th
                       onClick={() => handleSort("market")}
-                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none"
+                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap"
                       style={{
-                        width: "16%",
-                        minWidth: "120px",
+                        width: "14%",
+                        minWidth: "125px",
                         borderRight: "1px solid #c8ced3",
                         borderBottom: "1px solid #c8ced3",
                       }}
@@ -705,12 +782,12 @@ const ProfitLoss = () => {
                       </div>
                     </th>
 
-                    {/* 4. Result */}
+                    {/* 5. Result */}
                     <th
                       onClick={() => handleSort("winnerResult")}
-                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none"
+                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap"
                       style={{
-                        width: "14%",
+                        width: "10%",
                         minWidth: "100px",
                         borderRight: "1px solid #c8ced3",
                         borderBottom: "1px solid #c8ced3",
@@ -742,13 +819,13 @@ const ProfitLoss = () => {
                       </div>
                     </th>
 
-                    {/* 5. Profit/Loss */}
+                    {/* 6. Profit/Loss */}
                     <th
                       onClick={() => handleSort("profitLoss")}
-                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none"
+                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap"
                       style={{
-                        width: "12%",
-                        minWidth: "90px",
+                        width: "9%",
+                        minWidth: "100px",
                         borderRight: "1px solid #c8ced3",
                         borderBottom: "1px solid #c8ced3",
                       }}
@@ -779,13 +856,13 @@ const ProfitLoss = () => {
                       </div>
                     </th>
 
-                    {/* 6. Commission */}
+                    {/* 7. Commission */}
                     <th
                       onClick={() => handleSort("superCommission")}
-                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none"
+                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap"
                       style={{
-                        width: "11%",
-                        minWidth: "80px",
+                        width: "10%",
+                        minWidth: "105px",
                         borderRight: "1px solid #c8ced3",
                         borderBottom: "1px solid #c8ced3",
                       }}
@@ -816,13 +893,13 @@ const ProfitLoss = () => {
                       </div>
                     </th>
 
-                    {/* 7. Settle Time */}
+                    {/* 8. Settle Time */}
                     <th
                       onClick={() => handleSort("settledAt")}
-                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none"
+                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap"
                       style={{
-                        width: "13%",
-                        minWidth: "140px",
+                        width: "11%",
+                        minWidth: "125px",
                         borderBottom: "1px solid #c8ced3",
                       }}
                       scope="col"
@@ -857,9 +934,10 @@ const ProfitLoss = () => {
                     {/* Column 1: Sport Name */}
                     <th
                       onClick={() => handleSort("sportName")}
-                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none"
+                      className={`${level === "sport" ? "px-3" : "px-2.5"} py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap`}
                       style={{
-                        width: level === "sport" ? "36%" : "25%",
+                        width: level === "sport" ? "26%" : "18%",
+                        minWidth: level === "sport" ? "145px" : "120px",
                         borderRight: "1px solid #c8ced3",
                         borderBottom: "1px solid #c8ced3",
                       }}
@@ -894,9 +972,10 @@ const ProfitLoss = () => {
                     {level === "event" && (
                       <th
                         onClick={() => handleSort("eventName")}
-                        className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none"
+                        className="px-2.5 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap"
                         style={{
-                          width: "50%",
+                          width: "30%",
+                          minWidth: "200px",
                           borderRight: "1px solid #c8ced3",
                           borderBottom: "1px solid #c8ced3",
                         }}
@@ -934,11 +1013,11 @@ const ProfitLoss = () => {
                     {/* Column: Profit/Loss */}
                     <th
                       onClick={() => handleSort("profitLoss")}
-                      className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none"
+                      className={`${level === "sport" ? "px-3" : "px-2.5"} py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap`}
                       style={{
-                        width: level === "sport" ? "34%" : "25%",
-                        borderRight:
-                          level === "sport" ? "1px solid #c8ced3" : "none",
+                        width: level === "sport" ? "26%" : "18%",
+                        minWidth: level === "sport" ? "145px" : "125px",
+                        borderRight: "1px solid #c8ced3",
                         borderBottom: "1px solid #c8ced3",
                       }}
                       scope="col"
@@ -968,45 +1047,81 @@ const ProfitLoss = () => {
                       </div>
                     </th>
 
-                    {/* Column: Commission (ONLY on sport level) */}
-                    {level === "sport" && (
-                      <th
-                        onClick={() => handleSort("superCommission")}
-                        className="px-2 py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none"
-                        style={{
-                          width: "30%",
-                          borderBottom: "1px solid #c8ced3",
-                        }}
-                        scope="col"
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          <span>Commission</span>
-                          <svg
-                            className="w-3 h-3.5 shrink-0"
-                            viewBox="0 0 24 24"
-                          >
-                            <polygon
-                              points="12,4 5,11 19,11"
-                              fill={
-                                sortField === "superCommission" &&
-                                sortDirection === "asc"
-                                  ? "#222"
-                                  : "#b0bcc2"
-                              }
-                            />
-                            <polygon
-                              points="12,20 5,13 19,13"
-                              fill={
-                                sortField === "superCommission" &&
-                                sortDirection === "desc"
-                                  ? "#222"
-                                  : "#b0bcc2"
-                              }
-                            />
-                          </svg>
-                        </div>
-                      </th>
-                    )}
+                    {/* Column: Commission */}
+                    <th
+                      onClick={() => handleSort("superCommission")}
+                      className={`${level === "sport" ? "px-3" : "px-2.5"} py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap`}
+                      style={{
+                        width: level === "sport" ? "25%" : "17%",
+                        minWidth: level === "sport" ? "140px" : "120px",
+                        borderRight: "1px solid #c8ced3",
+                        borderBottom: "1px solid #c8ced3",
+                      }}
+                      scope="col"
+                    >
+                      <div className="flex items-center justify-center gap-1">
+                        <span>Commission</span>
+                        <svg
+                          className="w-3 h-3.5 shrink-0"
+                          viewBox="0 0 24 24"
+                        >
+                          <polygon
+                            points="12,4 5,11 19,11"
+                            fill={
+                              sortField === "superCommission" &&
+                              sortDirection === "asc"
+                                ? "#222"
+                                : "#b0bcc2"
+                            }
+                          />
+                          <polygon
+                            points="12,20 5,13 19,13"
+                            fill={
+                              sortField === "superCommission" &&
+                              sortDirection === "desc"
+                                ? "#222"
+                                : "#b0bcc2"
+                            }
+                          />
+                        </svg>
+                      </div>
+                    </th>
+
+                    {/* Column: Total P&L */}
+                    <th
+                      onClick={() => handleSort("totalPL")}
+                      className={`${level === "sport" ? "px-3" : "px-2.5"} py-2.5 text-center text-black font-bold text-[13px] cursor-pointer select-none whitespace-nowrap`}
+                      style={{
+                        width: level === "sport" ? "23%" : "17%",
+                        minWidth: level === "sport" ? "130px" : "120px",
+                        borderBottom: "1px solid #c8ced3",
+                      }}
+                      scope="col"
+                    >
+                      <div className="flex items-center justify-center gap-1">
+                        <span>Total P&L</span>
+                        <svg className="w-3 h-3.5 shrink-0" viewBox="0 0 24 24">
+                          <polygon
+                            points="12,4 5,11 19,11"
+                            fill={
+                              sortField === "totalPL" &&
+                              sortDirection === "asc"
+                                ? "#222"
+                                : "#b0bcc2"
+                            }
+                          />
+                          <polygon
+                            points="12,20 5,13 19,13"
+                            fill={
+                              sortField === "totalPL" &&
+                              sortDirection === "desc"
+                                ? "#222"
+                                : "#b0bcc2"
+                            }
+                          />
+                        </svg>
+                      </div>
+                    </th>
                   </tr>
                 )}
               </thead>
@@ -1052,7 +1167,18 @@ const ProfitLoss = () => {
                             </span>
                           </td>
 
-                          {/* 3. Market Name */}
+                          {/* 3. Market Id */}
+                          <td
+                            className="px-2 py-2.5 text-center text-black [overflow-wrap:anywhere]"
+                            style={{
+                              borderRight: "1px solid #c8ced3",
+                              borderBottom: "1px solid #c8ced3",
+                            }}
+                          >
+                            {row.marketId || "--"}
+                          </td>
+
+                          {/* 4. Market Name */}
                           <td
                             className="px-2 py-2.5 text-center break-words"
                             style={{
@@ -1092,7 +1218,7 @@ const ProfitLoss = () => {
                             {formatPL(pl)}
                           </td>
 
-                          {/* 6. Commission */}
+                          {/* 7. Commission */}
                           <td
                             className={`px-2 py-2.5 text-center font-bold ${
                               isCommPos ? "text-[#188c3a]" : "text-[#d0021b]"
@@ -1105,12 +1231,31 @@ const ProfitLoss = () => {
                             {formatPL(comm)}
                           </td>
 
-                          {/* 7. Settle Time */}
+                          {/* 8. Settle Time */}
                           <td
-                            className="px-2 py-2.5 text-center text-black whitespace-nowrap"
+                            className="px-2 py-2.5 text-center text-black"
                             style={{ borderBottom: "1px solid #c8ced3" }}
                           >
-                            {formatSettleTime(row.settledAt)}
+                            {(() => {
+                              const formatted = formatSettleTime(row.settledAt);
+                              if (
+                                formatted === "--" ||
+                                !formatted.includes(" ")
+                              ) {
+                                return formatted;
+                              }
+                              const [datePart, timePart] = formatted.split(" ");
+                              return (
+                                <>
+                                  <div className="whitespace-nowrap">
+                                    {datePart}
+                                  </div>
+                                  <div className="whitespace-nowrap">
+                                    {timePart}
+                                  </div>
+                                </>
+                              );
+                            })()}
                           </td>
                         </tr>
                       );
@@ -1124,6 +1269,8 @@ const ProfitLoss = () => {
                       const comm = Number(
                         row.superCommission || row.commission || 0,
                       );
+                      const totalPL = Number(row.totalPL ?? (pl - comm));
+                      const isTotalPos = totalPL > 0;
 
                       return (
                         <tr
@@ -1132,7 +1279,11 @@ const ProfitLoss = () => {
                         >
                           {/* Sport Name */}
                           <td
-                            className="px-2 py-2.5 text-center break-words"
+                            className={`px-3 py-2.5 text-center ${
+                              level === "sport"
+                                ? "whitespace-nowrap"
+                                : "break-words"
+                            }`}
                             style={{
                               borderRight: "1px solid #c8ced3",
                               borderBottom: "1px solid #c8ced3",
@@ -1155,7 +1306,7 @@ const ProfitLoss = () => {
                           {/* Event Name */}
                           {level === "event" && (
                             <td
-                              className="px-2 py-2.5 text-center break-words"
+                              className="px-3 py-2.5 text-center break-words"
                               style={{
                                 borderRight: "1px solid #c8ced3",
                                 borderBottom: "1px solid #c8ced3",
@@ -1172,29 +1323,37 @@ const ProfitLoss = () => {
 
                           {/* Profit/Loss */}
                           <td
-                            className={`px-2 py-2.5 text-center font-bold ${
+                            className={`px-3 py-2.5 text-center font-bold whitespace-nowrap ${
                               isPlPos ? "text-[#188c3a]" : "text-[#d0021b]"
                             }`}
                             style={{
-                              borderRight:
-                                level === "sport"
-                                  ? "1px solid #c8ced3"
-                                  : "none",
+                              borderRight: "1px solid #c8ced3",
                               borderBottom: "1px solid #c8ced3",
                             }}
                           >
                             {formatPL(pl)}
                           </td>
 
-                          {/* Commission (ONLY on sport level) */}
-                          {level === "sport" && (
-                            <td
-                              className="px-2 py-2.5 text-center"
-                              style={{ borderBottom: "1px solid #c8ced3" }}
-                            >
-                              {comm.toFixed(2)}
-                            </td>
-                          )}
+                          {/* Commission */}
+                          <td
+                            className="px-3 py-2.5 text-center font-normal text-black whitespace-nowrap"
+                            style={{
+                              borderRight: "1px solid #c8ced3",
+                              borderBottom: "1px solid #c8ced3",
+                            }}
+                          >
+                            {formatPL(comm)}
+                          </td>
+
+                          {/* Total P&L */}
+                          <td
+                            className={`px-3 py-2.5 text-center font-bold whitespace-nowrap ${
+                              isTotalPos ? "text-[#188c3a]" : "text-[#d0021b]"
+                            }`}
+                            style={{ borderBottom: "1px solid #c8ced3" }}
+                          >
+                            {formatPL(totalPL)}
+                          </td>
                         </tr>
                       );
                     })
@@ -1202,7 +1361,7 @@ const ProfitLoss = () => {
                 ) : (
                   <tr>
                     <td
-                      colSpan={level === "market" ? 7 : 3}
+                      colSpan={level === "market" ? 8 : level === "event" ? 5 : 4}
                       className="px-3 py-4 text-center text-gray-500 text-[13px]"
                       style={{ borderBottom: "1px solid #c8ced3" }}
                     >

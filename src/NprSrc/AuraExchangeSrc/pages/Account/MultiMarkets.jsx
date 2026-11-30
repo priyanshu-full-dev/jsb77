@@ -115,38 +115,55 @@ const MultiMarkets = () => {
       {allFilteredMatches.length === 0 &&
         filteredHorseMatches.length === 0 &&
         filteredGreyhoundMatches.length === 0 && (
-          <div className="w-full p-3 sm:p-5 flex justify-center items-center mt-2">
-            <div className="w-full max-w-[460px] bg-white border border-[#8da5b5] rounded-[10px] p-4 sm:p-5 shadow-sm">
+          <div className="w-full p-3 sm:p-5 flex justify-center items-start mt-2">
+            <div className="w-full max-w-[580px] bg-white border border-[#9fb3be] rounded-[14px] shadow-none overflow-hidden">
               {/* Top Section */}
-              <div className="flex items-center justify-center gap-3">
-                <div className="w-7 h-7 flex items-center justify-center shrink-0">
+              <div className="flex items-center px-4 sm:px-5 pt-6 sm:pt-7 pb-5 sm:pb-6">
+                <div className="w-8 h-8 flex items-center -ml-2 justify-center shrink-0">
                   <svg
-                    className="w-6 h-6 text-[#708a9c]"
-                    viewBox="0 0 24 24"
+                    className="w-7 h-7 text-[#7e97a7]"
+                    viewBox="0 0 40 40"
                     fill="currentColor"
                   >
-                    <circle cx="12" cy="3" r="1.1" />
-                    <circle cx="8" cy="7" r="1.1" />
-                    <circle cx="12" cy="7" r="1.1" />
-                    <circle cx="16" cy="7" r="1.1" />
-                    <circle cx="4" cy="11" r="1.1" />
-                    <circle cx="8" cy="11" r="1.1" />
-                    <circle cx="12" cy="11" r="1.1" />
-                    <circle cx="16" cy="11" r="1.1" />
-                    <circle cx="20" cy="11" r="1.1" />
-                    <circle cx="4" cy="15" r="1.1" />
-                    <circle cx="8" cy="15" r="1.1" />
-                    <circle cx="12" cy="15" r="1.1" />
-                    <circle cx="16" cy="15" r="1.1" />
-                    <circle cx="20" cy="15" r="1.1" />
-                    <circle cx="8" cy="19" r="1.1" />
-                    <circle cx="12" cy="19" r="1.1" />
-                    <circle cx="16" cy="19" r="1.1" />
-                    <circle cx="12" cy="23" r="1.1" />
+                    {/* Row 0: 2 small dots */}
+                    <circle cx="16" cy="1.5" r="0.9" />
+                    <circle cx="24" cy="1.5" r="0.9" />
+
+                    {/* Row 1: 4 medium dots */}
+                    <circle cx="7.5" cy="7.5" r="1.8" />
+                    <circle cx="16" cy="7.5" r="1.8" />
+                    <circle cx="24" cy="7.5" r="1.8" />
+                    <circle cx="32.5" cy="7.5" r="1.8" />
+
+                    {/* Row 2: 2 small, 2 medium, 2 large */}
+                    <circle cx="1.5" cy="16" r="0.9" />
+                    <circle cx="7.5" cy="16" r="1.8" />
+                    <circle cx="16" cy="16" r="3.2" />
+                    <circle cx="24" cy="16" r="3.2" />
+                    <circle cx="32.5" cy="16" r="1.8" />
+                    <circle cx="38.5" cy="16" r="0.9" />
+
+                    {/* Row 3: 2 small, 2 medium, 2 large */}
+                    <circle cx="1.5" cy="24" r="0.9" />
+                    <circle cx="7.5" cy="24" r="1.8" />
+                    <circle cx="16" cy="24" r="3.2" />
+                    <circle cx="24" cy="24" r="3.2" />
+                    <circle cx="32.5" cy="24" r="1.8" />
+                    <circle cx="38.5" cy="24" r="0.9" />
+
+                    {/* Row 4: 4 medium dots */}
+                    <circle cx="7.5" cy="32.5" r="1.8" />
+                    <circle cx="16" cy="32.5" r="1.8" />
+                    <circle cx="24" cy="32.5" r="1.8" />
+                    <circle cx="32.5" cy="32.5" r="1.8" />
+
+                    {/* Row 5: 2 small dots */}
+                    <circle cx="16" cy="38.5" r="0.9" />
+                    <circle cx="24" cy="38.5" r="0.9" />
                   </svg>
                 </div>
 
-                <h2 className="text-[#506879] text-[16px] sm:text-[17.5px] font-normal leading-snug text-center m-0">
+                <h2 className="flex-1 text-[#7e97a7] -mt-1 text-[20px] sm:text-[21.5px] font-light leading-[1.3] text-center m-0">
                   There are currently no followed
                   <br />
                   multi markets.
@@ -154,12 +171,14 @@ const MultiMarkets = () => {
               </div>
 
               {/* Divider */}
-              <div className="border-t border-[#e2e8f0] my-3.5 w-full" />
+              <div className="border-t border-[#e2e8ea] mx-3" />
 
               {/* Bottom Section */}
-              <p className="text-[#60798a] text-[14px] sm:text-[14.5px] font-normal text-center m-0">
-                Please add some markets from events.
-              </p>
+              <div className="px-4 sm:px-5 pb-4 pt-2  sm:py-5">
+                <p className="text-[#7e97a7] text-[16px] sm:text-[18px] font-extralight text-center m-0">
+                  Please add some markets from events.
+                </p>
+              </div>
             </div>
           </div>
         )}

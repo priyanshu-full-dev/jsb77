@@ -38,10 +38,22 @@ const parseDateValue = (val) => {
   return null;
 };
 
+const formatDisplayValue = (val, displayFormat) => {
+  if (!val) return "";
+  if (displayFormat === "DD-MM-YYYY") {
+    const p = parseDateValue(val);
+    if (p) {
+      return `${pad(p.day)}-${pad(p.month + 1)}-${p.year}`;
+    }
+  }
+  return val;
+};
+
 const AuraDatePicker = ({
   value,
   onChange,
-  placeholder = "YYYY-MM-DD",
+  placeholder = "DD-MM-YYYY",
+  displayFormat = "DD-MM-YYYY",
   disabled = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -168,7 +180,7 @@ const AuraDatePicker = ({
         <input
           type="text"
           readOnly
-          value={value || ""}
+          value={formatDisplayValue(value, displayFormat)}
           placeholder={placeholder}
           className="w-full h-full px-2.5 bg-[#e5e7ea] text-[13px] text-[#333] font-normal focus:bg-[#e5e7ea] focus:outline-none cursor-pointer"
         />

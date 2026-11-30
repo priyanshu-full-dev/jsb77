@@ -220,12 +220,16 @@ const MembersPage = () => {
       navigate("/profit-loss");
       return;
     }
-    if (item.id === "depositRecord" || item.id === "transactionHistory") {
+    if (item.id === "depositRecord") {
+      navigate("/deposit-record");
+      return;
+    }
+    if (item.id === "transactionHistory") {
       navigate("/account-statement");
       return;
     }
     if (item.id === "withdrawalRecord") {
-      navigate("/withdrawal");
+      navigate("/withdrawal-record");
       return;
     }
     if (item.id === "myAccount") {

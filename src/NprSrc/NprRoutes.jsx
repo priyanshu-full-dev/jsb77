@@ -9,6 +9,7 @@ import DepositPage from "./pages/Deposit/DepositPage";
 import InvitePage from "./pages/Invite/InvitePage";
 import WithdrawalPage from "./pages/Withdrawal/WithdrawalPage";
 import BetHistoryPage from "./pages/Records/BetHistoryPage";
+import DepositWithdrawalRecordPage from "./pages/Records/DepositWithdrawalRecordPage";
 import LoginPage from "./pages/Auth/LoginPage";
 
 // AuraExchange Imports (inside NprSrc)
@@ -28,6 +29,7 @@ import Profile from "./AuraExchangeSrc/pages/Account/Profile";
 import RollingCommission from "./AuraExchangeSrc/pages/Account/rolling-commission";
 import UserSingleBet from "./AuraExchangeSrc/pages/Account/UserSingleBet";
 import Account from "./AuraExchangeSrc/pages/Account";
+import AuraWithdraw from "./AuraExchangeSrc/pages/Withdraw/Withdraw";
 import LayoutFullPage from "./AuraExchangeSrc/components/LayoutFullPage";
 import CTSfullMarket from "./AuraExchangeSrc/pages/FullMarket/CTSfullMarket";
 import SportsTv from "../CommonComponents/SportsTv";
@@ -123,6 +125,22 @@ export const NprRouter = createBrowserRouter([
       {
         path: "m/withdrawal",
         element: <WithdrawalPage />,
+      },
+      {
+        path: "deposit-record",
+        element: <DepositWithdrawalRecordPage mode="deposit" />,
+      },
+      {
+        path: "m/deposit-record",
+        element: <DepositWithdrawalRecordPage mode="deposit" />,
+      },
+      {
+        path: "withdrawal-record",
+        element: <DepositWithdrawalRecordPage mode="withdrawal" />,
+      },
+      {
+        path: "m/withdrawal-record",
+        element: <DepositWithdrawalRecordPage mode="withdrawal" />,
       },
       {
         path: "bet-history",
@@ -222,6 +240,10 @@ export const NprRouter = createBrowserRouter([
       {
         path: "/account",
         element: <Account />,
+      },
+      {
+        path: "/withdraw",
+        element: <AuraWithdraw />,
       },
     ],
   },

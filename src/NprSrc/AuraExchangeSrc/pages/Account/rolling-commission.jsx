@@ -26,7 +26,7 @@ const RollingCommission = () => {
   const istToday = getISTToday();
   const [startDate, setStartDate] = useState(() => {
     const d = new Date(istToday + "T00:00:00");
-    d.setDate(d.getDate() - 7);
+    d.setDate(d.getDate() - 1);
     return formatYYYYMMDD(d);
   });
   const [endDate, setEndDate] = useState(() => istToday);
@@ -91,14 +91,16 @@ const RollingCommission = () => {
         <AuraDatePicker
           value={startDate}
           onChange={(e) => setStartDate(e.target.value)}
-          placeholder="YYYY-MM-DD"
+          placeholder="DD-MM-YYYY"
+          displayFormat="DD-MM-YYYY"
         />
 
         {/* Row 3: End Date */}
         <AuraDatePicker
           value={endDate}
           onChange={(e) => setEndDate(e.target.value)}
-          placeholder="YYYY-MM-DD"
+          placeholder="DD-MM-YYYY"
+          displayFormat="DD-MM-YYYY"
         />
 
         {/* Row 4: Get Commission Button */}
@@ -106,7 +108,12 @@ const RollingCommission = () => {
           <button
             type="button"
             onClick={handleGetCommission}
-            className="h-[32px] px-5 bg-[#6f808a] hover:bg-[#5d6e77] text-white font-bold text-[13.5px] rounded-[3px] transition-colors cursor-pointer inline-flex items-center justify-center shadow-sm"
+            disabled={!dataSource}
+            className={`h-[32px] px-5 text-white font-bold text-[13.5px] rounded-[3px] transition-colors inline-flex items-center justify-center shadow-sm ${
+              !dataSource
+                ? "opacity-[0.65] cursor-not-allowed bg-[#6f808a]"
+                : "bg-[#6f808a] hover:bg-[#5d6e77] cursor-pointer"
+            }`}
           >
             Get Commission
           </button>

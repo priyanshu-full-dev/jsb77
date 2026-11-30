@@ -240,6 +240,8 @@ function Header() {
     "/settings",
     "/deposit",
     "/withdraw",
+    "/withdrawal",
+    "/m/withdrawal",
     "/casino",
     "/userBetHistory",
     "/vimaan",

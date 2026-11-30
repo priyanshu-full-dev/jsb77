@@ -120,6 +120,20 @@ function Inplay() {
       />
 
       <SportMatchList
+        sportId={1}
+        filter={activeTab}
+        sportTitle="Soccer"
+        matchesList={soccerMatches}
+      />
+
+      <SportMatchList
+        sportId={2}
+        filter={activeTab}
+        sportTitle="Tennis"
+        matchesList={tennisMatches}
+      />
+
+      <SportMatchList
         sportId={4}
         filter={activeTab}
         sportTitle="Cricket"

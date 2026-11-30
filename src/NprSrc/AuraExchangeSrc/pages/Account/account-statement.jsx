@@ -7,7 +7,8 @@ import CommonTable from "../../components/TableComponent/TableComponent";
 import AuraDatePicker from "../../components/AuraDatePicker/AuraDatePicker";
 
 const pad = (n) => String(n).padStart(2, "0");
-const formatYYYYMMDD = (d) => d.toISOString().split("T")[0];
+const formatYYYYMMDD = (d) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 // Always gives today's date in IST (YYYY-MM-DD)
 const getISTToday = () => {
@@ -36,8 +37,12 @@ const istDateToUTCZ = (dateStr, hour = 0, minute = 0, second = 0) => {
 };
 
 const AccountStatement = () => {
+  const isUserSelectedSource =
+    typeof window !== "undefined" &&
+    sessionStorage.getItem("as_isUserSelected") === "1";
+
   const savedSource =
-    typeof window !== "undefined"
+    isUserSelectedSource && typeof window !== "undefined"
       ? sessionStorage.getItem("as_dataSource") || ""
       : "";
   const [dataSource, setDataSource] = useState(savedSource);
@@ -47,7 +52,7 @@ const AccountStatement = () => {
   const initialEndLocal = istToday;
   const initialStartLocal = (() => {
     const d = new Date(initialEndLocal + "T00:00:00");
-    d.setDate(d.getDate() - 7); // default: 7 days back (change to -6 if you want inclusive last 7 days)
+    d.setDate(d.getDate() - 1);
     return formatYYYYMMDD(d);
   })();
 
@@ -73,10 +78,28 @@ const AccountStatement = () => {
     // Kept placeholderish because original component didn't use URL params.
   };
 
+  const handleDataSourceChange = (newSource) => {
+    setDataSource(newSource);
+    if (typeof window !== "undefined") {
+      if (newSource) {
+        sessionStorage.setItem("as_dataSource", newSource);
+        sessionStorage.setItem("as_isUserSelected", "1");
+      } else {
+        sessionStorage.removeItem("as_dataSource");
+        sessionStorage.removeItem("as_isUserSelected");
+      }
+    }
+  };
+
   // When dataSource changes, update start/end using IST today
   useEffect(() => {
-    if (typeof window !== "undefined" && dataSource) {
-      sessionStorage.setItem("as_dataSource", dataSource);
+    if (typeof window !== "undefined") {
+      if (dataSource) {
+        sessionStorage.setItem("as_dataSource", dataSource);
+      } else {
+        sessionStorage.removeItem("as_dataSource");
+        sessionStorage.removeItem("as_isUserSelected");
+      }
     }
     const todayStr = getISTToday();
 
@@ -94,9 +117,9 @@ const AccountStatement = () => {
       setStartDate(formatYYYYMMDD(d));
       setEndDate(todayStr);
     } else {
-      // default 7 days back
+      // default yesterday to today
       const d = new Date(todayStr + "T00:00:00");
-      d.setDate(d.getDate() - 7);
+      d.setDate(d.getDate() - 1);
       setStartDate(formatYYYYMMDD(d));
       setEndDate(todayStr);
     }
@@ -379,7 +402,7 @@ const AccountStatement = () => {
         <div className="relative w-full">
           <select
             value={dataSource}
-            onChange={(e) => setDataSource(e.target.value)}
+            onChange={(e) => handleDataSourceChange(e.target.value)}
             className="w-full h-[32px] pl-2.5 pr-9 bg-white border border-[#b8c2c6] rounded-[3px] text-[13px] text-[#333] appearance-none focus:outline-none cursor-pointer"
           >
             <option value="">Data Source</option>
@@ -406,14 +429,16 @@ const AccountStatement = () => {
         <AuraDatePicker
           value={startDate}
           onChange={(e) => setStartDate(e.target.value)}
-          placeholder="YYYY-MM-DD"
+          placeholder="DD-MM-YYYY"
+          displayFormat="DD-MM-YYYY"
         />
 
         {/* Row 3: End Date */}
         <AuraDatePicker
           value={endDate}
           onChange={(e) => setEndDate(e.target.value)}
-          placeholder="YYYY-MM-DD"
+          placeholder="DD-MM-YYYY"
+          displayFormat="DD-MM-YYYY"
         />
 
         {/* Row 4: Get Statement Button */}
@@ -421,9 +446,11 @@ const AccountStatement = () => {
           <button
             type="button"
             onClick={handleGetCommission}
-            disabled={loading}
-             className={`h-[32px] w-[178px] text-white font-bold text-[13.5px] rounded-[3px] transition-colors cursor-pointer inline-flex items-center justify-center shadow-sm hover:brightness-110 active:brightness-90 ${
-              loading ? "opacity-50 cursor-not-allowed" : ""
+            disabled={loading || !dataSource}
+            className={`h-[32px] w-[178px] text-white font-bold text-[13.5px] rounded-[3px] transition-colors inline-flex items-center justify-center shadow-sm ${
+              loading || !dataSource
+                ? "opacity-[0.65] cursor-not-allowed"
+                : "cursor-pointer hover:brightness-110 active:brightness-90"
             }`}
             style={{
               background: "linear-gradient(-180deg, #2E4B5E 0%, #243A48 82%)",
