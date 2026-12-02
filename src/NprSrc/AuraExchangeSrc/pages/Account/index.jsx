@@ -23,20 +23,38 @@ import ExposureToast from "../../components/ExposureToast";
 const Account = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const userData = useSelector((state) => state?.user?.userData);
+  const reduxUserData = useSelector((state) => state?.user?.userData);
+  const userData = (() => {
+    if (reduxUserData && (reduxUserData.userName || reduxUserData.username || reduxUserData.name)) {
+      return reduxUserData;
+    }
+    try {
+      const raw =
+        localStorage.getItem("userData") ||
+        localStorage.getItem("userdata") ||
+        localStorage.getItem("npr_user");
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed || reduxUserData || null;
+    } catch {
+      return reduxUserData || null;
+    }
+  })();
+  const displayUsername =
+    userData?.userName ||
+    userData?.username ||
+    userData?.name ||
+    userData?.mobile ||
+    "User";
   const [isLoading, setIsLoading] = useState(false);
   const signupUser = useSelector(isSignupUser());
   const IsLoggedIn = useSelector((state) => state.user.isLoggedIn);
   const menuItems = [
     { name: "My Profile", href: "/myprofile" },
-    { name: "Multi Markets", href: "/multi-market" },
-    { name: "Rolling Commission", href: "/rolling-commission" },
-    { name: "Account Statement", href: "/account-statement" },
+    { name: "Balance Overview", href: "/account-statement" },
+    { name: "My Bets", href: "/open-bets" },
     { name: "Bets History", href: "/bets-history" },
     { name: "Profit & Loss", href: "/profit-loss" },
-    { name: "Password History", href: "/password-history" },
     { name: "Activity Log", href: "/activity-log" },
-    { name: "Casino Balance", href: "#" },
   ];
 
   const handleMenuClick = (item) => {
@@ -157,42 +175,24 @@ const Account = () => {
   };
 
   return (
-    <>
-      <div className="bg-[#ededed]">
-        {IsLoggedIn && signupUser && <DepositWithdraw />}
-
-        {/* Account Header - Original TXT */}
-        <div
-          className="
-          bg-[linear-gradient(-180deg,#2E4B5E_0%,#243A48_82%)]
-          text-white
-          text-[3.73333vw]
-          leading-[2.2]
-          px-[7.5px]
-          m-0
-          flex
-          items-center
-          justify-start
-          h-auto
-        "
-        >
-          <FaUserCircle
-            className="
-            relative
-            text-[3.73333vw]
-            mr-1
-          "
-          />
-
-          <span className="text-[3.73333vw] leading-[2.2]">
-            &nbsp;&nbsp;
-            {userData?.userName || "Unknown User"}
+    <div className="min-h-[calc(100vh-116px)] bg-[#ededed]">
+      {/* Account Header - Black Bar with Username + GMT+5:30 */}
+      <div className="bg-black text-white flex items-center justify-between h-[42px] px-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <FaUserCircle className="text-[20px] text-white shrink-0" />
+          <span className="text-[14px] font-bold truncate">
+            {displayUsername}
           </span>
         </div>
 
-        {/* Account Menu */}
-        <div className="bg-[#ededed]">
-          <ul className="m-0 mb-5 p-0 list-none">
+        <div className="border-l border-[#333] pl-3 h-full flex items-center text-[13px] font-bold text-white shrink-0">
+          GMT+5:30
+        </div>
+      </div>
+
+      {/* Account Menu */}
+      <div className="bg-[#ededed]">
+        <ul className="m-0 p-0 list-none">
             {menuItems
               .filter(
                 (item) =>
@@ -384,45 +384,8 @@ const Account = () => {
                 );
               })}
           </ul>
-        </div>
       </div>
-
-      {/* Original TXT Logout */}
-      <div className="bg-[#ededed]">
-        <button
-          onClick={handleLogout}
-          className="
-          w-full
-          bg-[linear-gradient(-180deg,#e93522_0%,#be2414_100%)]
-          h-[12.8vw]
-          border
-          border-[#8a0011]
-          border-x-0
-          text-white
-          text-[4.26667vw]
-          font-bold
-          mb-[5.33333vw]
-          flex
-          items-center
-          justify-center
-          text-center
-        "
-        >
-          <span className="relative left-[2px]">LOGOUT</span>
-
-          <FaSignOutAlt
-            className="
-            ml-2
-            text-[#fafafa]
-            text-[14px]
-            relative
-            right-[2.7px]
-            bottom-[0.5px]
-          "
-          />
-        </button>
-      </div>
-    </>
+    </div>
   );
 };
 

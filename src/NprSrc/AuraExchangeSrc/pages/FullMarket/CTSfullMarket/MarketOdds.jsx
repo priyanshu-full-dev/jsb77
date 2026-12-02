@@ -34,6 +34,45 @@ const SuspendedOverlay = ({ label = "SUSPENDED" }) => (
   </div>
 );
 
+const getMarketSortWeight = (market) => {
+  const name = String(market?.marketName || "")
+    .trim()
+    .toLowerCase();
+
+  // 1. Match Odds always first (priority 0)
+  if (name.startsWith("match odds") || name === "match odds") {
+    return 0;
+  }
+
+  // 2. Over/Under goals markets (e.g. 0.5, 1.5, 2.5, 3.5, etc.)
+  const ouMatch = name.match(/(?:over\s*\/\s*under|o\s*\/\s*u)\s*(\d+(?:\.\d+)?)/i);
+  if (ouMatch) {
+    return 10 + parseFloat(ouMatch[1]);
+  }
+
+  if (name.includes("over") || name.includes("under")) {
+    const numMatch = name.match(/(\d+(?:\.\d+)?)/);
+    if (numMatch) {
+      return 10 + parseFloat(numMatch[1]);
+    }
+  }
+
+  // 3. Other markets follow after
+  return 1000;
+};
+
+const sortMarkets = (list) => {
+  if (!Array.isArray(list)) return [];
+  return [...list].sort((a, b) => {
+    const weightA = getMarketSortWeight(a);
+    const weightB = getMarketSortWeight(b);
+    if (weightA !== weightB) {
+      return weightA - weightB;
+    }
+    return 0;
+  });
+};
+
 function MarketOdds({ activeMarketCategory, odds }) {
   const marketoddsData = odds;
 
@@ -45,28 +84,30 @@ function MarketOdds({ activeMarketCategory, odds }) {
     const removeToss = (market) =>
       !market?.marketName?.toLowerCase().includes("toss");
 
+    let result = [];
     if (category === "all") {
-      return dataArray.filter(removeToss);
-    }
-
-    if (category === "popular") {
+      result = dataArray.filter(removeToss);
+    } else if (category === "popular") {
       const hasMatchOdds = dataArray.some(
         (market) => market?.marketName?.toLowerCase() === "match odds",
       );
       if (hasMatchOdds) {
-        return dataArray.filter(
+        result = dataArray.filter(
           (market) =>
             market?.marketName?.toLowerCase() === "match odds" &&
             removeToss(market),
         );
+      } else {
+        result = dataArray.slice(0, 1).filter(removeToss);
       }
-      return dataArray.slice(0, 1).filter(removeToss);
+    } else {
+      result = dataArray.filter(
+        (market) =>
+          market?.marketName?.toLowerCase() === category && removeToss(market),
+      );
     }
 
-    return dataArray.filter(
-      (market) =>
-        market?.marketName?.toLowerCase() === category && removeToss(market),
-    );
+    return sortMarkets(result);
   }, [category, marketoddsData]);
 
   return (
@@ -89,6 +130,10 @@ const MarketContainer = React.memo(function MarketContainer({ market }) {
     oddsData,
   } = market;
 
+  const [searchParams] = useSearchParams();
+  const eventId = searchParams.get("eventId");
+  const sportId = Number(searchParams.get("eventType"));
+
   const effectiveMin =
     min ??
     market?.minBet ??
@@ -102,25 +147,39 @@ const MarketContainer = React.memo(function MarketContainer({ market }) {
     oddsData?.max ??
     oddsData?.maxBet;
 
+  const rawRunners =
+    Array.isArray(oddsData?.runners) && oddsData.runners.length > 0
+      ? oddsData.runners
+      : Array.isArray(market?.runners) && market.runners.length > 0
+        ? market.runners
+        : [];
+
   const marketRunners = useMemo(
     () =>
-      (oddsData?.runners || []).map((runner) => {
-        const selectionId = String(runner.selectionId);
+      rawRunners.map((runner, idx) => {
+        const selectionId = runner?.selectionId ?? idx + 1;
+        const selectionIdStr = String(selectionId);
 
         return {
-          selectionId: runner.selectionId,
-          runnerName: runnersData[selectionId] || null,
-          handicap: runner.handicap ?? 0,
-          status: runner.status,
-          price: runner.price,
+          selectionId,
+          runnerName:
+            runnersData?.[selectionIdStr] ||
+            runnersData?.[selectionId] ||
+            runner?.runnerName ||
+            runner?.name ||
+            null,
+          handicap: runner?.handicap ?? 0,
+          status: runner?.status,
+          price: runner?.price,
         };
       }),
-    [oddsData?.runners, runnersData],
+    [rawRunners, runnersData],
   );
 
   // const marketRunners = oddsData?.runners || [];
-  const marketStatus = oddsData?.status || "";
-  const totalMatchedValue = oddsData?.totalMatched ?? totalMatched ?? 0;
+  const marketStatus = oddsData?.status || market?.status || "";
+  const totalMatchedValue =
+    oddsData?.totalMatched ?? totalMatched ?? market?.totalMatched ?? 0;
 
   const isMarketSuspended =
     marketStatus.toLowerCase() !== "active" &&
@@ -129,9 +188,6 @@ const MarketContainer = React.memo(function MarketContainer({ market }) {
 
   const [showMarket, setShowMarket] = useState(true);
   const [activeBet, setActiveBet] = useState(null);
-  const [searchParams] = useSearchParams();
-  const eventId = searchParams.get("eventId");
-  const sportId = Number(searchParams.get("eventType"));
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const [activeSelectionId, setActiveSelectionId] = useState(null);
@@ -154,11 +210,10 @@ const MarketContainer = React.memo(function MarketContainer({ market }) {
     () =>
       placedBets.filter(
         (pb) =>
-          pb?.marketId == marketId &&
-          pb.market == marketName &&
-          pb.event == eventName,
+          String(pb?.marketId) === String(marketId) &&
+          (!pb?.market || !marketName || pb.market === marketName),
       ),
-    [placedBets, marketId, marketName, eventName],
+    [placedBets, marketId, marketName],
   );
 
   return (
@@ -233,10 +288,10 @@ const MarketContainer = React.memo(function MarketContainer({ market }) {
                 {/* Row 2 */}
                 <div className="w-full h-full flex flex-row items-center justify-between min-h-7 ">
                   <div
-                    className={`flex flex-grow w-[${isMobile ? "65%" : "30%"
-                      }] min-h-7 py-1 pl-2 pr-1`}
+                    className={`flex shrink-0 ${isMobile ? "w-[65%]" : "w-[30%]"
+                      } min-h-7 py-1 pl-2 pr-1`}
                   >
-                    <div className="w-full text-[12px] font-bold bg-[#bed5d8] rounded-[4px] flex justify-center">
+                    <div className="w-full text-[12px] font-bold bg-[#bed5d8] rounded-[4px] flex justify-center items-center">
                       <div>
                         <span className="text-[#315195] text-[10px] font-bold">
                           Min/Max &nbsp;
@@ -254,26 +309,24 @@ const MarketContainer = React.memo(function MarketContainer({ market }) {
                     </div>
                   </div>
                   <div
-                    className={`flex flex-row flex-grow w-[${isMobile ? "35%" : "70%"
-                      }]  min-h-7`}
+                    className={`flex flex-row shrink-0 ${isMobile ? "w-[35%]" : "w-[70%]"
+                      } min-h-7`}
                   >
                     <div
                       style={{ color: "#000000", fontFamily: "Tahoma, Helvetica, sans-serif" }}
-                      className={`w-full flex flex-grow basis-[${isMobile ? 1 / 2 : 1 / 6
-                        }%] min-h-[1.79rem] ${isMobile
+                      className={`flex flex-1 min-h-[1.79rem] ${isMobile
                           ? "bg-[#72BBEF]"
                           : "bg-gradient-to-r from-[#D7E8F4] to-[#72BBEF]"
-                        }  text-xs font-bold  items-center justify-center`}
+                        } text-xs font-bold items-center justify-center`}
                     >
                       Back
                     </div>
                     <div
                       style={{ color: "#000000", fontFamily: "Tahoma, Helvetica, sans-serif" }}
-                      className={`w-full flex flex-grow basis-[${isMobile ? 1 / 2 : 1 / 6
-                        }%] min-h-[1.79rem] ${isMobile
+                      className={`flex flex-1 min-h-[1.79rem] ${isMobile
                           ? "bg-[#FAA9BA]"
                           : "bg-gradient-to-r from-[#FAA9BA] to-[#F6E6EA]"
-                        }  text-xs font-bold  items-center justify-center`}
+                        } text-xs font-bold items-center justify-center`}
                     >
                       Lay
                     </div>
@@ -416,7 +469,7 @@ export const MarketRunnerContainer = React.memo(
         )
         : -1;
 
-      setActivePriceIndex(clickedPriceIndex >= 0 ? clickedPriceIndex : null);
+      setActivePriceIndex(clickedPriceIndex >= 0 ? clickedPriceIndex : 0);
       setActiveSelectionId(runner.selectionId);
       setActiveBetType(betType);
       if (Number(price) === 0) return;
@@ -517,8 +570,8 @@ export const MarketRunnerContainer = React.memo(
           )}
           {/* Runner Column */}
           <div
-            className={`flex flex-col justify-center w-[${isMobile ? "65%" : "30%"
-              }] pl-2 pr-1 py-1 ${showRowSuspendedBanner ? "opacity-40 pointer-events-none" : ""
+            className={`flex flex-col justify-center shrink-0 ${isMobile ? "w-[65%]" : "w-[30%]"
+              } pl-2 pr-1 py-1 ${showRowSuspendedBanner ? "opacity-40 pointer-events-none" : ""
               }`}
           >
             <p className="text-[13px] font-bold text-black dark:text-white">
@@ -570,8 +623,8 @@ export const MarketRunnerContainer = React.memo(
           {/* MarketCell Column */}
 
           <div
-            className={`flex flex-wrap flex-grow w-[${isMobile ? "35%" : "70%"
-              }] ${showRowSuspendedBanner ? "opacity-40 pointer-events-none" : ""}`}
+            className={`flex flex-wrap shrink-0 ${isMobile ? "w-[35%]" : "w-[70%]"
+              } ${showRowSuspendedBanner ? "opacity-40 pointer-events-none" : ""}`}
           >
             {!isMobile && (
               <MarketCell

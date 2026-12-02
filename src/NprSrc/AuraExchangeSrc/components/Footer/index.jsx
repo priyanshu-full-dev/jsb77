@@ -4,16 +4,6 @@ import AuraPolicyModal from "./AuraPolicyModal";
 const Footer = () => {
   const [modalOpen, setModalOpen] = useState("");
 
-  const handleDownload = (e) => {
-    e.preventDefault();
-    const link = document.createElement("a");
-    link.href = "/aura/androidapk.png";
-    link.download = "aura.apk";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
   return (
     <>
       {/* Main Footer Wrapper */}
@@ -87,24 +77,6 @@ const Footer = () => {
             </dl>
           </div>
 
-          {/* Android App Download Button Section */}
-          <div className="extra-wrap hidden max-[992px]:flex max-[992px]:justify-center">
-            <div className="appdl-link-android block">
-              <a
-                href="/aura/androidapk.png"
-                onClick={handleDownload}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block cursor-pointer"
-              >
-                <img
-                  alt="Download Android App"
-                  src="/aura/androidapk.png"
-                  className="max-[992px]:w-[41.33333vw] max-[992px]:max-w-[200px] h-auto rounded-[8px] object-contain cursor-pointer active:scale-95 transition-transform"
-                />
-              </a>
-            </div>
-          </div>
         </div>
       </div>
 

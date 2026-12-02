@@ -269,58 +269,6 @@ function SportsMatchesList({
         </div>
       )}
 
-      {/* Ball by Ball (Cricket Only on main sports pages, not in Inplay) */}
-      {!compactDesign && sportId == 4 && (
-        <div
-          key={BALL_BY_BALL_ID}
-          onClick={ballbyballHandler}
-          className="w-full px-3 py-2 bg-white flex flex-row justify-between items-center border-b border-[#E9ECEF] cursor-pointer hover:bg-gray-50 transition"
-        >
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-row items-center gap-1.5">
-              <span className="w-4 h-4 rounded-full bg-[#1565C0] text-white flex items-center justify-center text-[8px] font-bold">
-                ▶
-              </span>
-              <span className="w-4 h-4 rounded-full bg-[#2E7D32] text-white flex items-center justify-center text-[9px]">
-                ⏰
-              </span>
-              <span className="bg-[#E65100] text-white text-[10px] font-extrabold px-1 py-[0.5px] rounded-[3px] leading-tight">
-                P
-              </span>
-              <span className="text-[11px] font-semibold text-[#6c757d]">
-                In-Play
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#52b72a] flex-shrink-0" />
-              <span className="font-extrabold text-[#0B71CD] text-[14.5px]">
-                Ball by Ball
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="bg-[#E65100] text-white text-[11px] font-extrabold px-1.5 py-0.5 rounded-[3px]">
-              S
-            </span>
-            <div
-              onClick={(e) => {
-                e.stopPropagation();
-                handlePinClick(BALL_BY_BALL_ID);
-              }}
-              className="w-7 h-7 flex items-center justify-center cursor-pointer text-[#94a8b7] hover:text-[#52b72a]"
-            >
-              <CurrencyIcon
-                width={25}
-                height={25}
-                className={isBallByBallPinned ? "text-[#52b72a]" : "text-[#94a8b7]"}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Matches List */}
       {Array.isArray(matchesList) &&
         matchesList.map((matchItem, i) => {

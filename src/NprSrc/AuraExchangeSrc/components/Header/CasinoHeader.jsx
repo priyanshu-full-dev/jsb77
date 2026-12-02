@@ -163,7 +163,7 @@ function CasinoHeader({ headerColor = { start: "#315195", end: "#14213D" } }) {
     setShowModal(false);
     dispatch(displayAuthModal(""));
   };
-  const handleOpenBets = () => setOpenBetsSide("bets");
+  const handleOpenBets = () => navigate("/open-bets");
   const handleRefreshBalance = () => fetchBalanceData();
   const handleClickSetting = () => navigate("/settings");
 

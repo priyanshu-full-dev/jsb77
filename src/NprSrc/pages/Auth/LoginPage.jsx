@@ -376,7 +376,10 @@ export const LoginPage = ({ initialMode = "login", onBack, onLoginSuccess }) => 
 
         if (token) localStorage.setItem("token", token);
         if (userdata?._id) localStorage.setItem("userId", userdata._id);
-        if (userdata) localStorage.setItem("userdata", JSON.stringify(userdata));
+        if (userdata) {
+          localStorage.setItem("userdata", JSON.stringify(userdata));
+          localStorage.setItem("userData", JSON.stringify(userdata));
+        }
 
         const avail = Number(userdata?.availableBalance ?? 0);
         const expo = Number(userdata?.exposure ?? 0);

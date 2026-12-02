@@ -197,13 +197,13 @@ const TossOddsButton = React.memo(({
           className="text-[12px] font-bold"
           style={{ color: isActive ? "#ffffff" : "#212529", fontFamily: "Tahoma, Helvetica, sans-serif" }}
         >
-          {price ?? "-"}
+          {price ? price : ""}
         </span>
         <span
           className="text-[11px]"
           style={{ color: isActive ? "#ffffff" : "#212529", fontFamily: "Tahoma, Helvetica, sans-serif" }}
         >
-          {size ? formatToKOrM(size) : "-"}
+          {size ? formatToKOrM(size) : ""}
         </span>
       </div>
 
@@ -211,9 +211,8 @@ const TossOddsButton = React.memo(({
         {/* Existing P/L */}
         {placedBetsInThisMarket?.length > 0 && Number(placedBetCalculation) !== 0 && (
           <p
-            className={`flex flex-row items-center text-[10px] font-bold ${
-              Number(placedBetCalculation) > 0 ? "text-[#228B22]" : "text-[#D0021B]"
-            }`}
+            className={`flex flex-row items-center text-[12px] font-bold ${Number(placedBetCalculation) > 0 ? "text-[#228B22]" : "text-[#D0021B]"
+              }`}
           >
             <span>
               <FaArrowRight
@@ -230,11 +229,9 @@ const TossOddsButton = React.memo(({
         {/* Preview P/L */}
         {activeBet && Number(activeBet?.stake) > 0 ? (
           <p
-            className={`flex flex-row items-center text-[10px] font-bold ${
-              placedBetsInThisMarket?.length > 0 ? "ml-1" : ""
-            } ${
-              previewValue > 0 ? "text-[#228B22]" : "text-[#D0021B]"
-            }`}
+            className={`flex flex-row items-center text-[12px] font-bold ${placedBetsInThisMarket?.length > 0 ? "ml-1" : ""
+              } ${previewValue > 0 ? "text-[#228B22]" : "text-[#D0021B]"
+              }`}
           >
             ({previewValue < 0 ? " -" : " "}
             {Math.abs(Number(previewValue)).toFixed(2)})
@@ -386,7 +383,7 @@ const MarketContainer = React.memo(function MarketContainer({ market }) {
       {/* ── Animated Content ── */}
       <>
         <div
-          
+
           className="relative overflow-hidden bg-[linear-gradient(90deg,#82dda6cc,#82ddb059_49%,#82dda6cc)]"
         >
           {overlayLabel && (

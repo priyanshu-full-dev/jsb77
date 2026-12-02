@@ -33,22 +33,20 @@ const News = () => {
         <p className="text-[11.5px] font-bold">News</p>
       </div>
 
-      <marquee className="w-full text-[12px] font-bold">
+      <marquee
+        className="w-full text-[12px] font-bold"
+        scrollamount="7"
+      >
         {parsedNews.length > 0 ? (
           <>
             {parsedNews.map((item, index) => (
               <div key={index} className="mr-4 inline-block">
-                <span className="italic text-[#1c2834] bg-[#6ac2ff] px-2 py-[1px] rounded mr-2">
-                  {item.time}
-                </span>
                 <span>{item.text}</span>
               </div>
             ))}
           </>
         ) : (
-          <p>
-           Ball by Ball Started in Our Exchange
-          </p>
+          <p>Welcome to JSB77 Exchange</p>
         )}
       </marquee>
     </div>

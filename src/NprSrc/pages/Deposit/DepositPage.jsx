@@ -1,7 +1,19 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { FaInfoCircle, FaCheck, FaCopy, FaTimes } from "react-icons/fa";
+import { useSelector } from "react-redux";
+import { toast } from "react-toastify";
+import { FaInfoCircle, FaCheck, FaCopy, FaTimes, FaCloudUploadAlt } from "react-icons/fa";
 import { useLanguage } from "../../context/LanguageContext";
+import {
+  createPayment,
+  getactiveAdminDepositMethod,
+  uploadMedia,
+} from "../../../api";
+import {
+  getUserId,
+  selectDomainID,
+} from "../../../utils/helper/commonSelectors";
+import { generatePresignedUrl } from "../../../utils/helper/generatePresignedUrl";
 
 // Deposit methods configuration
 const PAYMENT_METHODS = [
@@ -61,6 +73,10 @@ const DepositPage = () => {
   const { user } = context;
   const { t } = useLanguage();
 
+  const userID = useSelector(getUserId);
+  const domainId = useSelector(selectDomainID);
+  const fileInputRef = useRef(null);
+
   const [selectedMethod, setSelectedMethod] = useState("fonepay");
   const [selectedChannel, setSelectedChannel] = useState("trc20");
   const [selectedAmount, setSelectedAmount] = useState(3000);
@@ -72,6 +88,38 @@ const DepositPage = () => {
   const [copied, setCopied] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showScrollArrow, setShowScrollArrow] = useState(true);
+  const [adminMethods, setAdminMethods] = useState({ qr: [], bank: [], usdt: [] });
+  const [qrUrls, setQrUrls] = useState({});
+  const [screenshotUrl, setScreenshotUrl] = useState("");
+  const [screenshotPreview, setScreenshotPreview] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+
+  useEffect(() => {
+    const fetchDepositMethods = async () => {
+      try {
+        const res = await getactiveAdminDepositMethod();
+        const list = res?.data || [];
+        const grouped = {
+          qr: list.filter((item) => item.type === "qr"),
+          bank: list.filter((item) => item.type === "bank"),
+          usdt: list.filter((item) => item.type === "usdt"),
+        };
+        setAdminMethods(grouped);
+
+        const urls = {};
+        const qrItems = [...grouped.qr, ...grouped.usdt];
+        for (const item of qrItems) {
+          if (item.imageUrl) {
+            urls[item._id] = await generatePresignedUrl(item.imageUrl);
+          }
+        }
+        setQrUrls(urls);
+      } catch (err) {
+        console.error("Failed to fetch active deposit methods:", err);
+      }
+    };
+    fetchDepositMethods();
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -126,40 +174,114 @@ const DepositPage = () => {
     setSelectedAmount(match ? match.amount : null);
   };
 
+  const activeMethodConfig = isCrypto
+    ? adminMethods.usdt[0] || null
+    : adminMethods.qr[0] || adminMethods.bank[0] || null;
+
+  const paymentModeValue = isCrypto
+    ? "usdt"
+    : adminMethods.qr.length > 0
+      ? "phone pe"
+      : "account";
+
   const handleNext = () => {
-    const minLimit = isCrypto ? 8250 : 1000;
+    const minLimit = Number(activeMethodConfig?.minAmount) || (isCrypto ? 8250 : 1000);
+    const maxLimit = Number(activeMethodConfig?.maxAmount) || 0;
     if (!currentAmountNum || currentAmountNum < minLimit) {
       showToast(`Minimum deposit amount is Rs. ${minLimit.toLocaleString()}`);
+      return;
+    }
+    if (maxLimit > 0 && currentAmountNum > maxLimit) {
+      showToast(`Maximum deposit amount is Rs. ${maxLimit.toLocaleString()}`);
       return;
     }
     setShowPaymentModal(true);
   };
 
-  const handleConfirmPayment = () => {
-    if (!referenceId.trim()) {
-      showToast("Please enter the FonePay Reference / Transaction ID");
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setScreenshotPreview(URL.createObjectURL(file));
+    const cleanedFileName = file.name
+      .replace(/\s+/g, "_")
+      .replace(/[^a-zA-Z0-9_.-]/g, "");
+    const renamedFile = new File([file], cleanedFileName || "deposit_proof.png", {
+      type: file.type,
+    });
+    const imageFormData = new FormData();
+    imageFormData.append("image", renamedFile);
+    setIsUploading(true);
+    try {
+      const response = await uploadMedia(imageFormData);
+      const imageUrl = response?.data?.data?.url;
+      if (imageUrl) {
+        setScreenshotUrl(imageUrl);
+        toast.success("Screenshot uploaded successfully");
+      } else {
+        toast.error("Failed to upload screenshot");
+      }
+    } catch (error) {
+      console.error("Upload error:", error);
+      toast.error("Failed to upload screenshot");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleConfirmPayment = async () => {
+    if (!userID) {
+      showToast("Please login first to submit a deposit");
       return;
     }
+    if (!domainId) {
+      showToast("Site configuration not loaded. Please try again.");
+      return;
+    }
+    if (!referenceId.trim()) {
+      showToast("Please enter the Reference / UTR / Transaction ID");
+      return;
+    }
+    if (!screenshotUrl) {
+      showToast("Please upload payment screenshot first");
+      return;
+    }
+
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setShowPaymentModal(false);
-      showToast("Deposit submitted! Balance will update shortly.");
-      // update local user balance
-      try {
-        const stored = localStorage.getItem("npr_user");
-        if (stored) {
-          const u = JSON.parse(stored);
-          const currentBal = parseFloat(u.balance || "0.00");
-          const newBal = (currentBal + currentAmountNum + (promoApplied ? currentBonusNum : 0)).toFixed(2);
-          u.balance = newBal;
-          localStorage.setItem("npr_user", JSON.stringify(u));
-        }
-      } catch {
-        // ignore
+    try {
+      const response = await createPayment({
+        UTR: referenceId.trim(),
+        amount: currentAmountNum,
+        image: screenshotUrl,
+        termsAccepted: true,
+        PaymentMode: paymentModeValue,
+        PaymentBy: userID,
+        domainId,
+      });
+
+      if (response?.success) {
+        toast.success("Deposit submitted successfully!");
+        showToast("Deposit submitted! Balance will update shortly.");
+        setShowPaymentModal(false);
+        setReferenceId("");
+        setScreenshotUrl("");
+        setScreenshotPreview("");
+        if (fileInputRef.current) fileInputRef.current.value = null;
+        setTimeout(() => navigate("/deposit-record"), 1200);
+      } else {
+        const errMsg =
+          response?.data?.message ||
+          response?.message ||
+          "Request not submitted. Please try again later.";
+        toast.error(errMsg);
+        showToast(errMsg);
       }
-      setTimeout(() => navigate("/"), 1200);
-    }, 1000);
+    } catch (error) {
+      console.error("Payment error:", error);
+      toast.error("An error occurred while submitting deposit");
+      showToast("An error occurred while submitting deposit");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -749,7 +871,11 @@ const DepositPage = () => {
             </button>
 
             <h3 className="text-center font-bold text-gray-900 text-[17px] mb-3">
-              FonePay Instant QR Deposit
+              {isCrypto
+                ? `${selectedMethod.toUpperCase()} (${selectedChannel.toUpperCase()}) Deposit`
+                : activeMethodConfig?.type === "bank"
+                  ? t("Bank Transfer Deposit")
+                  : t("FonePay Instant QR Deposit")}
             </h3>
 
             {/* Summary Banner */}
@@ -770,52 +896,147 @@ const DepositPage = () => {
               )}
             </div>
 
-            {/* QR Code Demo */}
-            <div className="flex flex-col items-center justify-center p-3 bg-gray-50 rounded-xl border border-gray-200 mb-4">
-              <div className="w-44 h-44 bg-white p-2 rounded-lg shadow-xs flex items-center justify-center border border-gray-200">
-                <img
-                  src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=FonePay:JSB77:9800000000"
-                  alt="FonePay QR Code"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <p className="text-[12px] text-gray-600 mt-2 text-center">
-                Scan with eSewa / Khalti / Mobile Banking App
-              </p>
-            </div>
+            {/* Admin Payment Details (QR / Bank / USDT) */}
+            {activeMethodConfig ? (
+              <>
+                {activeMethodConfig._id && qrUrls[activeMethodConfig._id] ? (
+                  <div className="flex flex-col items-center justify-center p-3 bg-gray-50 rounded-xl border border-gray-200 mb-4">
+                    <div className="w-44 h-44 bg-white p-2 rounded-lg shadow-xs flex items-center justify-center border border-gray-200">
+                      <img
+                        src={qrUrls[activeMethodConfig._id]}
+                        alt="Payment QR Code"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <p className="text-[12px] text-gray-600 mt-2 text-center">
+                      {isCrypto
+                        ? t("Scan QR or copy wallet address below")
+                        : t("Scan with eSewa / Khalti / Mobile Banking App")}
+                    </p>
+                  </div>
+                ) : null}
 
-            {/* FonePay Merchant ID */}
-            <div className="bg-gray-100 rounded-lg p-2.5 flex items-center justify-between mb-4">
-              <div>
-                <p className="text-[11px] text-gray-500">{t("Merchant Account Name")}</p>
-                <p className="text-[13px] font-bold text-gray-800">
-                  JSB77 Official Agent
-                </p>
+                {activeMethodConfig.type === "bank" && (
+                  <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 mb-4 space-y-1.5 text-[12.5px]">
+                    {activeMethodConfig.bankName && (
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Bank:</span>
+                        <span className="font-bold text-gray-800">{activeMethodConfig.bankName}</span>
+                      </div>
+                    )}
+                    {activeMethodConfig.accountHolderName && (
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Account Name:</span>
+                        <span className="font-bold text-gray-800">{activeMethodConfig.accountHolderName}</span>
+                      </div>
+                    )}
+                    {activeMethodConfig.accountNumber && (
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Account No:</span>
+                        <span className="font-bold text-gray-800">{activeMethodConfig.accountNumber}</span>
+                      </div>
+                    )}
+                    {activeMethodConfig.ifscCode && (
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">IFSC / Branch:</span>
+                        <span className="font-bold text-gray-800">{activeMethodConfig.ifscCode}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Copyable Account / UPI / Wallet Row */}
+                {(() => {
+                  const copyTarget =
+                    activeMethodConfig.upiId ||
+                    activeMethodConfig.walletAddress ||
+                    activeMethodConfig.usdtAddress ||
+                    activeMethodConfig.accountNumber ||
+                    activeMethodConfig.accountHolderName ||
+                    "";
+                  if (!copyTarget) return null;
+                  return (
+                    <div className="bg-gray-100 rounded-lg p-2.5 flex items-center justify-between mb-4">
+                      <div className="min-w-0 pr-2">
+                        <p className="text-[11px] text-gray-500">
+                          {isCrypto
+                            ? t("Wallet Address / ID")
+                            : activeMethodConfig.type === "bank"
+                              ? t("Account Number")
+                              : t("Merchant / UPI ID")}
+                        </p>
+                        <p className="text-[13px] font-bold text-gray-800 truncate">
+                          {copyTarget}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(copyTarget);
+                          setCopied(true);
+                          setTimeout(() => setCopied(false), 1500);
+                        }}
+                        className="text-[#0045b8] font-bold text-[12px] flex items-center gap-1 hover:underline cursor-pointer shrink-0"
+                      >
+                        {copied ? <FaCheck size={12} className="text-green-600" /> : <FaCopy size={12} />}
+                        <span>{copied ? t("Copied") : t("Copy")}</span>
+                      </button>
+                    </div>
+                  );
+                })()}
+              </>
+            ) : (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 text-center text-[12.5px] text-amber-800 font-medium">
+                {t("No active payment method configured by admin for this option.")}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText("9800000000");
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
-                }}
-                className="text-[#0045b8] font-bold text-[12px] flex items-center gap-1 hover:underline cursor-pointer"
-              >
-                {copied ? <FaCheck size={12} className="text-green-600" /> : <FaCopy size={12} />}
-                <span>{copied ? t("Copied") : t("Copy")}</span>
-              </button>
+            )}
+
+            {/* Screenshot Upload */}
+            <div className="mb-4">
+              <label className="block text-[12.5px] font-semibold text-gray-700 mb-1">
+                {t("Payment Screenshot (आवश्यक)")}
+              </label>
+              <label className="flex items-center justify-center gap-2 w-full border-2 border-dashed border-gray-300 rounded-lg px-3 py-3 text-[13px] font-medium text-gray-600 hover:border-[#0045b8] hover:text-[#0045b8] cursor-pointer transition bg-gray-50">
+                <FaCloudUploadAlt size={18} />
+                <span>
+                  {isUploading
+                    ? t("Uploading...")
+                    : screenshotUrl
+                      ? t("Screenshot Uploaded (Click to change)")
+                      : t("Upload Payment Screenshot")}
+                </span>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+              </label>
+              {screenshotPreview && (
+                <div className="mt-2 flex items-center gap-2">
+                  <img
+                    src={screenshotPreview}
+                    alt="Payment proof"
+                    className="w-14 h-14 object-cover rounded-lg border border-gray-200"
+                  />
+                  <span className="text-[12px] font-semibold text-emerald-600">
+                    {isUploading ? t("Uploading...") : t("Ready to submit")}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Reference ID Input */}
             <div className="mb-4">
               <label className="block text-[12.5px] font-semibold text-gray-700 mb-1">
-                {t("Transaction / Reference ID (आवश्यक)")}
+                {t("Transaction / Reference / UTR ID (आवश्यक)")}
               </label>
               <input
                 type="text"
                 value={referenceId}
                 onChange={(e) => setReferenceId(e.target.value)}
-                placeholder="Enter 10-12 digit FonePay Txn ID"
+                placeholder="Enter Reference / UTR / Txn ID"
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-[14px] font-medium text-gray-800 focus:outline-none focus:border-[#0045b8]"
               />
             </div>
@@ -823,9 +1044,9 @@ const DepositPage = () => {
             {/* Confirm Button */}
             <button
               type="button"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isUploading}
               onClick={handleConfirmPayment}
-              className="w-full h-[46px] rounded-lg bg-[#e62121] hover:bg-[#d41818] text-white font-bold text-[15px] flex items-center justify-center transition cursor-pointer shadow-md"
+              className="w-full h-[46px] rounded-lg bg-[#e62121] hover:bg-[#d41818] disabled:opacity-60 text-white font-bold text-[15px] flex items-center justify-center transition cursor-pointer shadow-md"
             >
               {isSubmitting ? t("Processing Deposit...") : t("Submit Deposit")}
             </button>

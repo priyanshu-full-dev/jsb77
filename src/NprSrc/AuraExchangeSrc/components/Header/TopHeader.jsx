@@ -219,7 +219,7 @@ function TopHeader({ headerColor = { start: "#315195", end: "#14213D" } }) {
     setShowModal(false);
     dispatch(displayAuthModal(""));
   };
-  const handleOpenBets = () => setOpenBetsSide("bets");
+  const handleOpenBets = () => navigate("/open-bets");
   const handleRefreshBalance = () => fetchBalanceData();
   const handleClickSetting = () => navigate("/settings");
 
@@ -232,16 +232,17 @@ function TopHeader({ headerColor = { start: "#315195", end: "#14213D" } }) {
 
       {/* Universal Aura Top Header - Golden Yellow theme matching reference */}
       <div
-        className="w-full text-black flex items-center justify-between px-3 shadow-xs select-none"
+        className="w-full text-black flex items-center justify-between pl-0 pr-2.5 shadow-xs select-none"
         style={{
           background: "#FDBB14",
           height: "60px",
         }}
       >
-        {/* Left Side: Bets button (NO back button - exact match with reference) */}
+        {/* Left Side: Bets button flush left */}
         <div className="flex items-center">
           <div
-            className="flex items-center gap-2 font-black text-black border border-black/25 bg-[#FFCA28] hover:bg-[#ffd54f] rounded-[6px] text-[15px] px-3.5 h-[38px] cursor-pointer select-none active:scale-95 transition shadow-[0_1px_2px_rgba(0,0,0,0.15)]"
+            style={{ boxShadow: "inset 0 1px 0 0 rgba(255, 255, 255, 0.45), 0 1px 2px rgba(0,0,0,0.15)" }}
+            className="flex items-center gap-2 font-black text-black border border-l-0 border-black/25 bg-[#FFCA28] hover:bg-[#ffd54f] rounded-l-none rounded-r-[6px] text-[15px] pl-3 pr-4 h-[38px] cursor-pointer select-none active:scale-95 transition"
             onClick={handleOpenBets}
           >
             <Bets width="20px" height="20px" />
@@ -253,7 +254,7 @@ function TopHeader({ headerColor = { start: "#315195", end: "#14213D" } }) {
         <div className="flex items-center gap-2">
           <div className="flex flex-col text-[11px] leading-tight font-medium text-right">
             <span className="truncate max-w-[130px] text-[#4a3500]">
-              Main <strong className="text-black font-black text-[13px]">JSB {Number((userData?.availableBalance ?? 0) - (userData?.exposure ?? 0)).toFixed(2)}</strong>
+              Main <strong className="text-black font-black text-[13px]">NPR {Number((userData?.availableBalance ?? 0) - (userData?.exposure ?? 0)).toFixed(2)}</strong>
             </span>
             <span onClick={handleOpenPopup} className="cursor-pointer text-[#4a3500]">
               Exposure <strong className="text-black font-black text-[13px]">{Number(userData?.exposure ?? 0).toFixed(2)}</strong>
@@ -270,7 +271,7 @@ function TopHeader({ headerColor = { start: "#315195", end: "#14213D" } }) {
 
           <button
             className="w-[38px] h-[38px] flex items-center justify-center text-black border border-black/25 rounded-[6px] bg-[#FFCA28] hover:bg-[#ffd54f] active:scale-95 transition cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.15)]"
-            onClick={() => navigate("/members")}
+            onClick={handleClickSetting}
             title="Settings"
           >
             <IoSettingsSharp size={18} />

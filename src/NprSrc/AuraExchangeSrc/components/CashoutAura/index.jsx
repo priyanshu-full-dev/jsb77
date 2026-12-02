@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useState, useEffect, useMemo } from "react";
+import { useDispatch } from "react-redux";
 import { toast } from "react-toastify";
 import { FaCheck } from "react-icons/fa";
 import { placeBet as handleBetSave } from "../../../../socketClient";
@@ -12,301 +12,237 @@ import {
 import ExposureToast from "../ExposureToast";
 import Loader from "../../../../utils/Loader";
 
-export const eventsData = [
-  { eventTypeId: "4", name: "Cricket" },
-  { eventTypeId: "1", name: "Soccer" },
-  { eventTypeId: "2", name: "Tennis" },
-];
+/**
+ * 100% Exact Reverse-Engineered Cash Out from nice444.com (main.90f4e2ef39a68fdc.js)
+ */
 
-function generateSingleCashoutBet(
-  filteredBets,
-  runners,
-  odds,
-  runnerData = [],
-  markettype = "Match Odds",
-) {
-  const bets = Array.isArray(filteredBets) ? filteredBets : [];
-
-  const liveRunners = Array.isArray(runners)
-    ? runners
-    : Array.isArray(runners?.runners)
-      ? runners.runners
-      : [];
-
-  const liveOdds = Array.isArray(odds)
-    ? odds
-    : Array.isArray(odds?.runners)
-      ? odds.runners
-      : liveRunners;
-
-  const staticRunners = Array.isArray(runnerData)
-    ? runnerData
-    : Array.isArray(runnerData?.runners)
-      ? runnerData.runners
-      : [];
-
-  const typeName = String(markettype || "Match Odds").toLowerCase();
-  const isBookmaker = typeName === "bookmaker";
-  const isMatchOdds = typeName === "match odds";
-
-  if (!isBookmaker && !isMatchOdds) return null;
-  if (!bets.length || liveRunners.length < 2 || liveOdds.length < 2)
-    return null;
-
-  // 1. Build current P/L for all runners.
-  const runnerPnL = new Map();
-
-  liveRunners.forEach((runner) => {
-    const selectionId = Number(runner?.selectionId);
-    if (Number.isFinite(selectionId)) runnerPnL.set(selectionId, 0);
+// Helper to calculate P/L map { [selectionId]: pnlValue } from placed bets
+function calculatePnlMap(bets, runners, isBookmaker) {
+  const pnlMap = {};
+  runners.forEach((r) => {
+    const id = String(r.selectionId);
+    pnlMap[id] = 0;
   });
-
-  if (runnerPnL.size < 2) return null;
 
   bets.forEach((bet) => {
-    const selectionId = Number(bet?.selectionId);
-    if (!Number.isFinite(selectionId)) return;
+    const betSelId = String(bet.selectionId);
+    const betType = String(bet?.type || bet?.betType || bet?.side || "").toUpperCase();
+    const stake = Number(bet?.stake || 0);
+    const odds = Number(bet?.odds || bet?.price || bet?.oddsReq || 0);
+    let fav = Math.abs(Number(bet?.favourMargin ?? 0));
+    let ag = Math.abs(Number(bet?.againstMargin ?? 0));
 
-    const betType = String(bet?.type || bet?.betType || "").toLowerCase();
-    const favourMargin = Math.abs(Number(bet?.favourMargin ?? 0));
-    const againstMargin = Math.abs(Number(bet?.againstMargin ?? 0));
+    if (fav === 0 && ag === 0 && stake > 0 && odds > 0) {
+      if (isBookmaker) {
+        fav = (odds * stake) / 100;
+        ag = stake;
+      } else {
+        fav = (odds - 1) * stake;
+        ag = stake;
+      }
+    }
 
-    if (!Number.isFinite(favourMargin) || !Number.isFinite(againstMargin))
-      return;
-
-    liveRunners.forEach((runner) => {
-      const runnerId = Number(runner?.selectionId);
-      if (!Number.isFinite(runnerId)) return;
-
-      const current = Number(runnerPnL.get(runnerId) || 0);
-
-      if (runnerId === selectionId) {
-        if (betType === "back") {
-          runnerPnL.set(runnerId, current + favourMargin);
-        } else if (betType === "lay") {
-          runnerPnL.set(runnerId, current - againstMargin);
+    runners.forEach((r) => {
+      const id = String(r.selectionId);
+      if (id === betSelId) {
+        if (betType === "BACK") {
+          pnlMap[id] += fav;
+        } else if (betType === "LAY") {
+          pnlMap[id] -= ag;
         }
-      } else if (betType === "back") {
-        runnerPnL.set(runnerId, current - againstMargin);
-      } else if (betType === "lay") {
-        runnerPnL.set(runnerId, current + favourMargin);
+      } else {
+        if (betType === "BACK") {
+          pnlMap[id] -= ag;
+        } else if (betType === "LAY") {
+          pnlMap[id] += fav;
+        }
       }
     });
   });
 
-  const pnlEntries = Array.from(runnerPnL.entries());
-  if (pnlEntries.length < 2) return null;
-
-  // 2. Generate cashout candidates.
-  const candidates = [];
-
-  liveRunners.forEach((runner) => {
-    const selectionId = Number(runner?.selectionId);
-    if (!Number.isFinite(selectionId)) return;
-
-    const targetPnl = Number(runnerPnL.get(selectionId) || 0);
-    const otherEntries = pnlEntries.filter(([id]) => id !== selectionId);
-    if (!otherEntries.length) return;
-
-    const minOtherPnl = Math.min(
-      ...otherEntries.map(([, pnl]) => Number(pnl || 0)),
-    );
-
-    const liveRunner =
-      liveOdds.find((item) => Number(item?.selectionId) === selectionId) ||
-      runner;
-
-    const staticRunner = staticRunners.find(
-      (item) => Number(item?.selectionId) === selectionId,
-    );
-
-    const placedBet =
-      bets.find((bet) => Number(bet?.selectionId) === selectionId) || null;
-
-    const selectionName =
-      staticRunner?.runnerName ||
-      staticRunner?.selectionName ||
-      staticRunner?.name ||
-      placedBet?.selection ||
-      placedBet?.selectionName ||
-      liveRunner?.runnerName ||
-      liveRunner?.selectionName ||
-      liveRunner?.name ||
-      runner?.runnerName ||
-      runner?.selectionName ||
-      runner?.name ||
-      "";
-
-    const backOdds = Number(
-      liveRunner?.ex?.availableToBack?.[0]?.price ??
-        liveRunner?.price?.back?.[0]?.price ??
-        liveRunner?.back?.[0]?.price ??
-        0,
-    );
-
-    const layOdds = Number(
-      liveRunner?.ex?.availableToLay?.[0]?.price ??
-        liveRunner?.price?.lay?.[0]?.price ??
-        liveRunner?.lay?.[0]?.price ??
-        0,
-    );
-
-    // Bookmaker odds are percentages.
-    if (isBookmaker) {
-      if (targetPnl < minOtherPnl && backOdds > 0) {
-        const rate = backOdds / 100;
-        const stake = (minOtherPnl - targetPnl) / (1 + rate);
-
-        if (Number.isFinite(stake) && stake > 0) {
-          candidates.push({
-            selectionId,
-            selectionName,
-            type: "Back",
-            betType: "Back",
-            strategy: "bookmakerBackLower",
-            odds: backOdds,
-            stake: Number(stake.toFixed(2)),
-            favourMargin: Number(((backOdds * stake) / 100).toFixed(2)),
-            againstMargin: Number(stake.toFixed(2)),
-            cashoutValue: Number((minOtherPnl - stake).toFixed(2)),
-            reason: "Bookmaker cashout",
-            runner: liveRunner,
-          });
-        }
-      }
-
-      if (targetPnl > minOtherPnl && layOdds > 0) {
-        const rate = layOdds / 100;
-        const stake = (targetPnl - minOtherPnl) / (1 + rate);
-
-        if (Number.isFinite(stake) && stake > 0) {
-          candidates.push({
-            selectionId,
-            selectionName,
-            type: "Lay",
-            betType: "Lay",
-            strategy: "bookmakerLayHigher",
-            odds: layOdds,
-            stake: Number(stake.toFixed(2)),
-            favourMargin: Number(stake.toFixed(2)),
-            againstMargin: Number(((layOdds * stake) / 100).toFixed(2)),
-            cashoutValue: Number((minOtherPnl + stake).toFixed(2)),
-            reason: "Bookmaker cashout",
-            runner: liveRunner,
-          });
-        }
-      }
-
-      return;
-    }
-
-    // Match Odds use decimal odds.
-    if (isMatchOdds) {
-      if (targetPnl < minOtherPnl && backOdds >= 1.01) {
-        const stake = (minOtherPnl - targetPnl) / backOdds;
-
-        if (Number.isFinite(stake) && stake > 0) {
-          candidates.push({
-            selectionId,
-            selectionName,
-            type: "Back",
-            betType: "Back",
-            strategy: "matchOddsBackLower",
-            odds: backOdds,
-            stake: Number(stake.toFixed(2)),
-            favourMargin: Number(((backOdds - 1) * stake).toFixed(2)),
-            againstMargin: Number(stake.toFixed(2)),
-            cashoutValue: Number((minOtherPnl - stake).toFixed(2)),
-            reason: "Match Odds cashout",
-            runner: liveRunner,
-          });
-        }
-      }
-
-      if (targetPnl > minOtherPnl && layOdds >= 1.01) {
-        const stake = (targetPnl - minOtherPnl) / layOdds;
-
-        if (Number.isFinite(stake) && stake > 0) {
-          candidates.push({
-            selectionId,
-            selectionName,
-            type: "Lay",
-            betType: "Lay",
-            strategy: "matchOddsLayHigher",
-            odds: layOdds,
-            stake: Number(stake.toFixed(2)),
-            favourMargin: Number(stake.toFixed(2)),
-            againstMargin: Number(((layOdds - 1) * stake).toFixed(2)),
-            cashoutValue: Number((minOtherPnl + stake).toFixed(2)),
-            reason: "Match Odds cashout",
-            runner: liveRunner,
-          });
-        }
-      }
-    }
-  });
-
-  if (!candidates.length) return null;
-  candidates.sort((a, b) => Number(b.cashoutValue) - Number(a.cashoutValue));
-  return candidates[0];
+  for (const id in pnlMap) {
+    pnlMap[id] = parseFloat(Number(pnlMap[id]).toFixed(2));
+  }
+  return pnlMap;
 }
 
-function findMaxLoss(filteredBets, cashoutOffer, runners) {
-  function computeMaxLoss(bets, currentRunners) {
-    const runnersPnl = {};
+/**
+ * 1. nice444's cashOutOnInterval (Match Odds - Decimal Format)
+ */
+function cashOutOnInterval(marketId, pnlMap, runnersList) {
+  let minRunner = runnersList.reduce((min, r) => {
+    if (!min) return r;
+    return r.backOdds < min.backOdds ? r : min;
+  }, null);
 
-    currentRunners.forEach(({ selectionId: runnerId }) => {
-      bets.forEach(({ selectionId, type, favourMargin, againstMargin }) => {
-        const fav = Math.abs(Number(favourMargin || 0));
-        const ag = Math.abs(Number(againstMargin || 0));
+  if (!minRunner) return null;
+  const favoriteSelectionId = String(minRunner.selectionId);
 
-        if (runnerId == selectionId) {
-          if (type === "Back") {
-            runnersPnl[selectionId] = (runnersPnl?.[selectionId] || 0) + fav;
-          }
-          if (type === "Lay") {
-            runnersPnl[selectionId] = (runnersPnl?.[selectionId] || 0) - ag;
-          }
-        } else {
-          if (type === "Back") {
-            runnersPnl[runnerId] = (runnersPnl?.[runnerId] || 0) - ag;
-          }
-          if (type === "Lay") {
-            runnersPnl[runnerId] = (runnersPnl?.[runnerId] || 0) + fav;
-          }
-        }
-      });
-    });
-
-    const pnlValues = Object.values(runnersPnl);
-    return Math.min(...pnlValues);
+  if (minRunner.backOdds === 0 || minRunner.layOdds === 0) {
+    return { error: "Cash Out is not possible on this odds." };
   }
 
-  const maxLossWithoutCashout = computeMaxLoss(filteredBets, runners);
-  const maxLossWithCashout = computeMaxLoss(
-    [...filteredBets, cashoutOffer],
-    runners,
-  );
+  let favoritePnl = pnlMap[favoriteSelectionId] ?? 0;
+  let hedgeStake = 0;
+  let hedgePrice = 0;
+  let hedgeSide = "";
+  let cashoutProfit;
 
-  return { maxLossWithoutCashout, maxLossWithCashout };
+  const pnlValues = Object.values(pnlMap);
+  const negativePnls = pnlValues.filter((pnl) => pnl < 0);
+
+  if (negativePnls.length === 2 || negativePnls.length === 0) {
+    const otherSelectionId = Object.keys(pnlMap).find(
+      (id) => id !== favoriteSelectionId
+    );
+    const pnlDifference = Math.abs(pnlValues[0] - pnlValues[1]);
+
+    if (favoritePnl > (pnlMap[otherSelectionId] ?? 0)) {
+      hedgeStake = parseFloat(
+        Number(pnlDifference / minRunner.layOdds).toFixed(2)
+      );
+      hedgePrice = minRunner.layOdds;
+      hedgeSide = "LAY";
+    } else {
+      hedgeStake = parseFloat(
+        Number(pnlDifference / minRunner.backOdds).toFixed(2)
+      );
+      hedgePrice = minRunner.backOdds;
+      hedgeSide = "BACK";
+    }
+  } else {
+    const sumAbsolutePnls = pnlValues.reduce(
+      (sum, val) => sum + Math.abs(val),
+      0
+    );
+
+    if (favoritePnl > 0) {
+      hedgeStake = parseFloat(
+        Number(sumAbsolutePnls / minRunner.layOdds).toFixed(2)
+      );
+      hedgePrice = minRunner.layOdds;
+      hedgeSide = "LAY";
+    } else {
+      hedgeStake = parseFloat(
+        Number(sumAbsolutePnls / minRunner.backOdds).toFixed(2)
+      );
+      hedgePrice = minRunner.backOdds;
+      hedgeSide = "BACK";
+    }
+  }
+
+  if (hedgeSide === "BACK") {
+    cashoutProfit = (
+      favoritePnl + Math.ceil(((100 * hedgePrice - 100) / 100) * hedgeStake)
+    ).toFixed(2);
+  }
+  if (hedgeSide === "LAY") {
+    cashoutProfit = (
+      favoritePnl - Math.ceil(((100 * hedgePrice - 100) / 100) * hedgeStake)
+    ).toFixed(2);
+  }
+
+  return {
+    cashoutProfit,
+    hedgeStake,
+    hedgePrice,
+    hedgeSide,
+    favoriteSelectionId,
+  };
 }
 
-export const getSportNameById = (sportId) => {
-  const currentEvent = eventsData.find((e) => e.eventTypeId === sportId);
-  return currentEvent ? currentEvent.name : "";
-};
+/**
+ * 2. nice444's cashOutOnIntervalBookmaker2 (Bookmaker Points/Percentage Format)
+ */
+function cashOutOnIntervalBookmaker2(marketId, pnlMap, runnersList) {
+  let minRunner = runnersList.reduce((min, r) => {
+    if (!min) return r;
+    return r.backOdds < min.backOdds ? r : min;
+  }, null);
+
+  if (!minRunner) return null;
+  const favoriteSelectionId = String(minRunner.selectionId);
+
+  if (minRunner.backOdds === 0 || minRunner.layOdds === 0) {
+    return { error: "Cash Out is not possible on this odds." };
+  }
+
+  let favoritePnl = pnlMap[favoriteSelectionId] ?? 0;
+  let hedgeStake = 0;
+  let hedgePrice = 0;
+  let hedgeSide = "";
+  let cashoutProfit;
+
+  const pnlValues = Object.values(pnlMap);
+  const negativePnls = pnlValues.filter((pnl) => pnl < 0);
+
+  if (negativePnls.length === 2 || negativePnls.length === 0) {
+    const otherSelectionId = Object.keys(pnlMap).find(
+      (id) => id !== favoriteSelectionId
+    );
+    const pnlDifference = Math.abs(pnlValues[0] - pnlValues[1]);
+
+    if (favoritePnl > (pnlMap[otherSelectionId] ?? 0)) {
+      hedgeStake = parseFloat(
+        Number(pnlDifference / (minRunner.layOdds / 100 + 1)).toFixed(2)
+      );
+      hedgePrice = minRunner.layOdds;
+      hedgeSide = "LAY";
+    } else {
+      hedgeStake = parseFloat(
+        Number(pnlDifference / (minRunner.backOdds / 100 + 1)).toFixed(2)
+      );
+      hedgePrice = minRunner.backOdds;
+      hedgeSide = "BACK";
+    }
+  } else {
+    const sumAbsolutePnls = pnlValues.reduce(
+      (sum, val) => sum + Math.abs(val),
+      0
+    );
+
+    if (favoritePnl > 0) {
+      hedgeStake = parseFloat(
+        Number(sumAbsolutePnls / (minRunner.layOdds / 100 + 1)).toFixed(2)
+      );
+      hedgePrice = minRunner.layOdds;
+      hedgeSide = "LAY";
+    } else {
+      hedgeStake = parseFloat(
+        Number(sumAbsolutePnls / (minRunner.backOdds / 100 + 1)).toFixed(2)
+      );
+      hedgePrice = minRunner.backOdds;
+      hedgeSide = "BACK";
+    }
+  }
+
+  if (hedgeSide === "BACK") {
+    cashoutProfit = (favoritePnl + hedgePrice * (hedgeStake / 100)).toFixed(2);
+  }
+  if (hedgeSide === "LAY") {
+    cashoutProfit = (favoritePnl - hedgePrice * (hedgeStake / 100)).toFixed(2);
+  }
+
+  return {
+    cashoutProfit,
+    hedgeStake,
+    hedgePrice,
+    hedgeSide,
+    favoriteSelectionId,
+  };
+}
 
 const CashOutAura = ({
   marketId,
-  filteredBets,
-  runningData,
-  odds,
+  filteredBets = [],
+  runningData = [],
+  odds = [],
   runnerData = [],
   eventId,
   legueId,
   matchId,
   event,
-  markettype,
+  markettype = "Match Odds",
   market,
   sportName,
   DisMarketName,
@@ -314,10 +250,10 @@ const CashOutAura = ({
   max = 500000,
 }) => {
   const dispatch = useDispatch();
-  const [cashoutOffer, setCashoutOffer] = useState(null);
-  const [placeBet, setPlaceBet] = useState(false);
+  const [isActive, setIsActive] = useState(false);
   const [cashoutValue, setCashoutValue] = useState(null);
-  const [isPlacingBet, setIsPlacingBet] = useState(false);
+  const [cashOutAPIData, setCashOutAPIData] = useState(null);
+  const [cashoutLoader, setCashoutLoader] = useState(false);
 
   const resolvedMin = Number.isFinite(Number(min))
     ? Number(min)
@@ -335,261 +271,399 @@ const CashOutAura = ({
         ? Number(odds?.max)
         : 500000;
 
-  const handleCashout = async () => {
-    if (filteredBets?.length === 0) {
-      setPlaceBet(false);
+  const isBookmaker =
+    String(markettype || "").toLowerCase() === "bookmaker" ||
+    String(markettype || "").toLowerCase() === "bookmakers-2" ||
+    String(markettype || "").toLowerCase() === "bookmakers";
+
+  // Normalize runner prices list
+  const runnersList = useMemo(() => {
+    const source =
+      Array.isArray(runningData) && runningData.length > 0
+        ? runningData
+        : Array.isArray(odds)
+          ? odds
+          : [];
+
+    return source.map((r) => {
+      const backOdds = Number(
+        r?.price?.back?.[0]?.price ??
+        r?.ex?.availableToBack?.[0]?.price ??
+        r?.back?.[0]?.price ??
+        0
+      );
+      const layOdds = Number(
+        r?.price?.lay?.[0]?.price ??
+        r?.ex?.availableToLay?.[0]?.price ??
+        r?.lay?.[0]?.price ??
+        0
+      );
+      const runnerName =
+        r?.runnerName ?? r?.selectionName ?? r?.name ?? String(r?.selectionId);
+
+      return {
+        selectionId: r?.selectionId,
+        runnerName,
+        backOdds,
+        layOdds,
+        runner: r,
+      };
+    });
+  }, [runningData, odds]);
+
+  // Check if user has open bets in this market (isHasProfitLoss in nice444)
+  const isHasProfitLoss = useMemo(() => {
+    return Array.isArray(filteredBets) && filteredBets.length > 0;
+  }, [filteredBets]);
+
+  // When bets change or clear, reset cashout state if no bets remain
+  useEffect(() => {
+    if (!isHasProfitLoss) {
+      setIsActive(false);
+      setCashoutValue(null);
+      setCashOutAPIData(null);
+    }
+  }, [isHasProfitLoss]);
+
+  // LIVE REAL-TIME RECALCULATION:
+  // When isActive is true, updates IMMEDIATELY whenever odds / rates / runnersList change,
+  // and keeps updating every 1000ms.
+  useEffect(() => {
+    if (!isActive || !isHasProfitLoss || runnersList.length !== 2) {
+      setCashoutValue(null);
+      setCashOutAPIData(null);
       return;
     }
-    
 
-    if (placeBet && cashoutOffer) {
-      const requestedStake = Number(cashoutOffer?.stake ?? 0);
-      const minLimit = resolvedMin;
-      const maxLimit = resolvedMax;
+    const runCalculation = () => {
+      const pnlMap = calculatePnlMap(filteredBets, runnersList, isBookmaker);
+      const result = isBookmaker
+        ? cashOutOnIntervalBookmaker2(marketId, pnlMap, runnersList)
+        : cashOutOnInterval(marketId, pnlMap, runnersList);
 
-      if (requestedStake === 0) {
-        setPlaceBet(false);
-        const toastId = "cashout-info-1";
-        if (!toast.isActive(toastId)) {
-          toast.info("Cashout not possible right now.", { toastId });
+      if (!result || result.error) {
+        if (result?.error) {
+
+          toast.error(
+            <ExposureToast
+              type="error"
+              subtitle={"Cash Out is not possible on this odds."}
+            />
+          );
         }
-        return;
-      }
-
-      // Enforce market-specific stake limits before calling the bet API.
-      if (requestedStake < minLimit || requestedStake > maxLimit) {
-        toast.error(
-          <ExposureToast
-            type="error"
-            subtitle={
-              requestedStake < minLimit
-                ? `Minimum bet limit is ${minLimit}`
-                : `Maximum bet limit is ${maxLimit}`
-            }
-          />,
-        );
-        setPlaceBet(false);
-        setCashoutOffer(null);
         setCashoutValue(null);
+        setCashOutAPIData(null);
+        setIsActive(false);
         return;
       }
 
-      setIsPlacingBet(true);
+      setCashoutValue(result.cashoutProfit);
 
-      const selection =
-        cashoutOffer?.selectionName ||
-        cashoutOffer?.runner?.runnerName ||
-        cashoutOffer?.runner?.selectionName ||
-        cashoutOffer?.runner?.name ||
-        "";
+      const targetRunner = runnersList.find(
+        (r) => String(r.selectionId) === String(result.favoriteSelectionId)
+      );
+      const selectionName = targetRunner?.runnerName || "";
 
-      if (!selection) {
-        toast.error("Selection name not available");
-        setIsPlacingBet(false);
-        return;
-      }
-
-      const betData = {
-        ...cashoutOffer,
+      setCashOutAPIData({
+        marketId,
+        selectionId: result.favoriteSelectionId,
+        selection: selectionName,
+        price: result.hedgePrice,
+        oddsReq: result.hedgePrice,
+        side: result.hedgeSide,
+        type: result.hedgeSide === "LAY" ? "Lay" : "Back",
+        stake: result.hedgeStake,
         sportsName: sportName,
         eventId,
         legueId,
-        matchId,
-        selection,
+        matchId: eventId,
         event,
-        markettype,
+        markettype: isBookmaker ? "Bookmaker" : "Match Odds",
         market,
-        oddsReq: cashoutOffer.odds,
-        marketId,
         runners: runningData,
         placeTime: new Date().toISOString(),
         isCashout: true,
         betRate: true,
-        min: minLimit,
-        max: maxLimit,
-      };
+        min: resolvedMin,
+        max: resolvedMax,
+      });
+    };
 
-      try {
-        const createResponse = await handleBetSave(betData);
+    // 1. Run immediately on props (rate/odds) change!
+    runCalculation();
 
-        if (!createResponse?.success) {
-          toast.warning(createResponse?.message || "Cashout bet could not be placed.");
-          return;
-        }
+    // 2. Also run every 1000ms
+    const timer = setInterval(runCalculation, 1000);
+    return () => clearInterval(timer);
+  }, [
+    isActive,
+    isHasProfitLoss,
+    runnersList,
+    filteredBets,
+    isBookmaker,
+    marketId,
+    sportName,
+    eventId,
+    legueId,
+    event,
+    market,
+    runningData,
+    resolvedMin,
+    resolvedMax,
+  ]);
 
-        setPlaceBet(false);
+  // Nice444 restriction: only render on markets with strictly fewer than 3 runners (< 3)
+  if (!runnersList || runnersList.length !== 2) {
+    return null;
+  }
+
+  /**
+   * Click to start Cash Out calculation and live rate tracking
+   */
+  const calculateCashOut = () => {
+    setIsActive(true);
+  };
+
+  /**
+   * Confirm Cash Out
+   */
+  const onCashOutConfirm = async () => {
+    if (!cashOutAPIData || !cashOutAPIData.stake) {
+
+
+      toast.error(
+        <ExposureToast
+          type="error"
+          subtitle={"Cash Out not Possible on this Price"}
+        />
+      );
+
+
+      return;
+    }
+
+    const requestedStake = Number(cashOutAPIData?.stake ?? 0);
+    const minLimit = resolvedMin;
+    const maxLimit = resolvedMax;
+
+    if (requestedStake === 0) {
+      setIsActive(false);
+      setCashoutValue(null);
+      setCashOutAPIData(null);
+      const toastId = "cashout-info-1";
+      if (!toast.isActive(toastId)) {
+        toast.error(
+          <ExposureToast
+            type="error"
+            subtitle={"Cash Out is not possible on this odds."}
+          />
+        );
+      }
+      return;
+    }
+
+    // Enforce market-specific stake limits before calling the bet API (pehle jaisa turant UI se return)
+    if (requestedStake < minLimit || requestedStake > maxLimit) {
+      toast.error(
+        <ExposureToast
+          type="error"
+          subtitle={
+            requestedStake < minLimit
+              ? `Minimum bet limit is ${minLimit}`
+              : `Maximum bet limit is ${maxLimit}`
+          }
+        />
+      );
+      setIsActive(false);
+      setCashoutValue(null);
+      setCashOutAPIData(null);
+      return;
+    }
+
+    setCashoutLoader(true);
+
+    try {
+      const res = await handleBetSave(cashOutAPIData);
+
+      if (res?.success) {
+        setIsActive(false);
+        setCashoutValue(null);
+        setCashOutAPIData(null);
+
         toast.success(
           <ExposureToast
             type="success"
-            subtitle={"Matched Placebet Successfully."}
-          />,
+            subtitle="Matched Placebet Successfully."
+          />
         );
 
-        const nextAvailableBalance =
-          createResponse?.userData?.availableBalance ??
-          createResponse?.bet?.balanceAfterBet;
-        const nextExposure =
-          createResponse?.exposure ?? createResponse?.bet?.exposureAfterBet;
+        const nextBal =
+          res?.userData?.availableBalance ?? res?.bet?.balanceAfterBet;
+        const nextExp = res?.exposure ?? res?.bet?.exposureAfterBet;
 
-        if (nextAvailableBalance !== undefined && nextAvailableBalance !== null) {
-          dispatch(updateAvailableBalance(nextAvailableBalance));
+        if (nextBal !== undefined && nextBal !== null) {
+          dispatch(updateAvailableBalance(nextBal));
         }
-        if (nextExposure !== undefined && nextExposure !== null) {
-          dispatch(updateExposureBalance(nextExposure));
+        if (nextExp !== undefined && nextExp !== null) {
+          dispatch(updateExposureBalance(nextExp));
         }
-      } catch (error) {
-        console.error("Error placing bet:", error?.message || error);
-      } finally {
-        setIsPlacingBet(false);
-        setCashoutOffer(null);
-        setPlaceBet(false);
+      } else {
+        toast.error(res?.message || "Cashout bet could not be placed.");
+
+
       }
-    } else {
-      setPlaceBet(true);
+    } catch (err) {
+      console.error("Cashout confirm error:", err);
+      toast.error("Hey, looks like something went wrong.");
+    } finally {
+      setCashoutLoader(false);
     }
   };
 
-  useEffect(() => {
-    if (!filteredBets?.length || !placeBet) return;
-
-    const offer = generateSingleCashoutBet(
-      filteredBets,
-      runningData,
-      odds,
-      runnerData,
-      markettype,
-    );
-
-    if (!offer) {
-      setCashoutOffer(null);
-      setCashoutValue(null);
-      setPlaceBet(false);
-      return;
-    }
-
-    const calculatedStake = Number(offer.stake || 0);
-
-    // Cashout must use the full hedge stake; do not cap by available balance.
-    if (!Number.isFinite(calculatedStake) || calculatedStake <= 0) {
-      setCashoutOffer(null);
-      setCashoutValue(null);
-      setPlaceBet(false);
-      return;
-    }
-
-    offer.stake = Number(calculatedStake.toFixed(2));
-    const isBookmaker = String(markettype || "").toLowerCase() === "bookmaker";
-
-    if (isBookmaker) {
-      if (offer.betType === "Back") {
-        offer.favourMargin = Number(
-          ((Number(offer.odds || 0) * offer.stake) / 100).toFixed(2),
-        );
-        offer.againstMargin = Number(offer.stake.toFixed(2));
-      } else {
-        offer.favourMargin = Number(offer.stake.toFixed(2));
-        offer.againstMargin = Number(
-          ((Number(offer.odds || 0) * offer.stake) / 100).toFixed(2),
-        );
-      }
-    } else if (offer.betType === "Back") {
-      offer.favourMargin = Number(
-        (Math.max(Number(offer.odds || 0) - 1, 0) * offer.stake).toFixed(2),
-      );
-      offer.againstMargin = Number(offer.stake.toFixed(2));
-    } else {
-      offer.favourMargin = Number(offer.stake.toFixed(2));
-      offer.againstMargin = Number(
-        (Math.max(Number(offer.odds || 0) - 1, 0) * offer.stake).toFixed(2),
-      );
-    }
-
-    offer.type = offer.betType;
-
-    const auraRunners = Array.isArray(runningData)
-      ? runningData
-      : Array.isArray(runningData?.runners)
-        ? runningData.runners
-        : [];
-
-    const { maxLossWithCashout, maxLossWithoutCashout } = findMaxLoss(
-      filteredBets,
-      offer,
-      auraRunners,
-    );
-
-    if (
-      Number.isFinite(maxLossWithCashout) &&
-      Number.isFinite(maxLossWithoutCashout) &&
-      maxLossWithCashout > maxLossWithoutCashout + 0.01
-    ) {
-      offer.cashoutValue = Number(maxLossWithCashout.toFixed(2));
-      setCashoutOffer(offer);
-      setCashoutValue(Number(maxLossWithCashout.toFixed(2)));
-    } else {
-      setCashoutOffer(null);
-      setCashoutValue(null);
-      setPlaceBet(false);
-    }
-  }, [filteredBets, runningData, odds, runnerData, placeBet, markettype]);
-
-  const hasBets = Array.isArray(filteredBets) && filteredBets.length > 0;
-  const hasCashoutValue =
-    placeBet && cashoutValue !== null && Number.isFinite(Number(cashoutValue));
-  const numericCashoutValue = Number(cashoutValue || 0);
-  const cashoutIsNegative = numericCashoutValue < 0;
-  const cashoutIsPositive = numericCashoutValue > 0;
-
   return (
     <>
-      <button
-        type="button"
-        onClick={handleCashout}
-        className={`flex items-center pl-1.5 ml-0.5 gap-2 px-2 py-1 rounded-[5px] text-[12px] font-bold transition-all duration-150
-          border border-transparent h-[26px]
-          ${
-            !hasBets
-              ? " -ml-2 text-black bg-transparent"
-              : "bg-[#D1D1D1] text-[#222222] hover:bg-[#C8C8C8] active:scale-[0.98]"
-          }
-        `}
-      >
-        <div
-          className={`h-[18px] w-[18px] flex items-center justify-center rounded-[2px] bg-[#FFB900] shrink-0
-            ${hasCashoutValue ? "shadow-sm" : ""}`}
-        >
-          {hasCashoutValue ? (
-            <span className="text-black text-[11px] leading-none font-extrabold">
-              <FaCheck />
+      <style>{`
+        .cashout-container {
+          line-height: 18px;
+          margin-left: 3px;
+          vertical-align: middle;
+          font-weight: 700;
+          cursor: pointer;
+          align-items: center;
+          font-family: Tahoma, Helvetica, sans-serif;
+          font-size: 11px;
+        }
+        .outer-div2 {
+          position: relative;
+          display: inline-block;
+        }
+        .empty-container {
+          width: 107px;
+          padding-top: 6px;
+          z-index: 1;
+          padding-bottom: 4.1px;
+          display: inline-block;
+          cursor: default;
+        }
+        .hasProfitLoss {
+          background: #ccc;
+          padding-left: 6px;
+          padding-top: 4px;
+          padding-bottom: 4.1px;
+          border-radius: 5px;
+          width: 100px;
+          display: inline-block;
+          transition: background 0.15s ease-in-out;
+        }
+        .hasProfitLoss:hover {
+          background: #bfbfbf;
+        }
+        .cashout-label {
+          margin-left: 5px;
+          display: inline-flex;
+          align-items: center;
+          cursor: pointer;
+          user-select: none;
+        }
+        .cashout-icon {
+          width: 18px;
+          height: 18px;
+          border-radius: 2px;
+          background-color: #FFB900;
+          color: #000000;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          margin-right: 4px;
+          flex-shrink: 0;
+        }
+        .cash-circle-dot {
+          width: 10px;
+          height: 10px;
+          background-color: #000000;
+          border-radius: 50%;
+          display: block;
+        }
+        .cash-out-txt {
+          font-size: 11px;
+          font-weight: 700;
+          color: #000000;
+          margin-left: 2px;
+        }
+        .plus-book {
+          color: #228b22 !important;
+          font-weight: 700 !important;
+          font-size: 11px;
+          margin-left: 2px;
+        }
+        .minus-book {
+          color: #d0021b !important;
+          font-weight: 700 !important;
+          font-size: 11px;
+          margin-left: 2px;
+        }
+      `}</style>
+
+      <div className="cashout-container outer-div2">
+        {/* ================= STATE 1: USER HAS BETS (ACTIVE CASHOUT) ================= */}
+        {isHasProfitLoss ? (
+          <div
+            className={`cashout-container active ${marketId} hasProfitLoss`}
+            style={{ position: "relative" }}
+          >
+            {/* STATE 1A: Before calculation (Click to Calculate) */}
+            {!cashoutValue ? (
+              <span
+                className="cashout-label"
+                onClick={calculateCashOut}
+                title="Click to calculate Cash Out"
+              >
+                <span className="cashout-icon">
+                  <span className="cash-circle-dot" />
+                </span>
+                <span className="cash-out-txt"> Cash Out </span>
+              </span>
+            ) : (
+              /* STATE 1B: After calculation (Click to Confirm) */
+              <span
+                className="cashout-label"
+                onClick={onCashOutConfirm}
+                title="Click to confirm Cash Out"
+              >
+                <span className="cashout-icon">
+                  <FaCheck style={{ color: "#000000", fontSize: "10px" }} />
+                </span>
+                <strong
+                  className={
+                    Number(cashoutValue) < 0
+                      ? "minus-book"
+                      : Number(cashoutValue) > 0
+                        ? "plus-book"
+                        : "cash-out-txt"
+                  }
+                >
+                  {cashoutValue}
+                </strong>
+              </span>
+            )}
+          </div>
+        ) : (
+          /* ================= STATE 2: USER HAS NO BETS (STATIC BADGE) ================= */
+          <div
+            className="cashout-container empty-container"
+            title="Cash Out available when bets are placed"
+          >
+            <span className="cashout-label" style={{ cursor: "default" }}>
+              <span className="cashout-icon">
+                <span className="cash-circle-dot" />
+              </span>
+              <span className="cash-out-txt"> Cash Out </span>
             </span>
-          ) : (
-            <div className="h-[10px] w-[10px] bg-black rounded-full" />
-          )}
-        </div>
+          </div>
+        )}
+      </div>
 
-        <span
-          className={`leading-none text-[11px] font-bold text-left
-            ${
-              !hasCashoutValue
-                ? "text-black"
-                : cashoutIsNegative
-                  ? "text-[#D90000]"
-                  : cashoutIsPositive
-                    ? "text-[#159447]"
-                    : "text-black"
-            }
-          `}
-          style={{
-            fontFamily: "Tahoma, Helvetica, sans-serif",
-            fontWeight: 700,
-            color: !hasCashoutValue ? "#000000" : undefined,
-          }}
-        >
-          {hasCashoutValue ? numericCashoutValue.toFixed(2) : "Cash Out"}
-        </span>
-      </button>
-
-      {isPlacingBet && <Loader />}
+      {cashoutLoader && <Loader />}
     </>
   );
 };

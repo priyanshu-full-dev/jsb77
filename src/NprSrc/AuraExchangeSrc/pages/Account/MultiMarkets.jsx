@@ -3,10 +3,22 @@ import { useEffect, useState } from "react";
 import SportsMatchesList from "../../components/SportsMatchesList";
 import HorseFilteredMatches from "../Sports/Horse/HorseFilteredMatches";
 import GreyhoundFilteredMatches from "../Sports/Greyhound/GreyhoundFilteredMatches";
+import { subscribeToAuraEventsData } from "../../../../socketClient";
 
 const MultiMarkets = () => {
   const [pinnedEvents, setPinnedEvents] = useState([]);
   const [pinnedTrackNames, setPinnedTrackNames] = useState([]);
+
+  useEffect(() => {
+    const unsubs = [4, 1, 2].map((sportId) =>
+      subscribeToAuraEventsData({ sportId }),
+    );
+    return () => {
+      unsubs.forEach((unsub) => {
+        if (typeof unsub === "function") unsub();
+      });
+    };
+  }, []);
 
   useEffect(() => {
     const loadPinnedEvents = () => {
@@ -34,15 +46,28 @@ const MultiMarkets = () => {
   const greyhoundMatches = useSelector(
     (state) => state?.greyhound?.greyhoundRaceList
   );
-  const cricketMatches = useSelector(
-    (state) => state.matches.cricket.matches.data
+  const auraCricketMatches = useSelector(
+    (state) => state.auraMatches?.cricket?.matches?.data
   );
-  const tennisMatches = useSelector(
-    (state) => state.matches.tennis.matches.data
+  const auraTennisMatches = useSelector(
+    (state) => state.auraMatches?.tennis?.matches?.data
   );
-  const soccerMatches = useSelector(
-    (state) => state.matches.soccer.matches.data
+  const auraSoccerMatches = useSelector(
+    (state) => state.auraMatches?.soccer?.matches?.data
   );
+  const legacyCricketMatches = useSelector(
+    (state) => state.matches?.cricket?.matches?.data
+  );
+  const legacyTennisMatches = useSelector(
+    (state) => state.matches?.tennis?.matches?.data
+  );
+  const legacySoccerMatches = useSelector(
+    (state) => state.matches?.soccer?.matches?.data
+  );
+
+  const cricketMatches = auraCricketMatches?.length ? auraCricketMatches : legacyCricketMatches;
+  const tennisMatches = auraTennisMatches?.length ? auraTennisMatches : legacyTennisMatches;
+  const soccerMatches = auraSoccerMatches?.length ? auraSoccerMatches : legacySoccerMatches;
 
   const filteredHorseMatches =
     horseMatches
@@ -64,10 +89,15 @@ const MultiMarkets = () => {
       }))
       .filter((match) => match.children?.length > 0) || [];
 
+  const isEventPinned = (e) => {
+    const candidates = [e?.exEventId, e?.eventId, e?.id, e?.marketId].filter(Boolean);
+    return candidates.some((id) => pinnedEvents.includes(id));
+  };
+
   const allFilteredMatches = [
-    ...(cricketMatches || []).filter((e) => pinnedEvents.includes(e.eventId)),
-    ...(tennisMatches || []).filter((e) => pinnedEvents.includes(e.eventId)),
-    ...(soccerMatches || []).filter((e) => pinnedEvents.includes(e.eventId)),
+    ...(cricketMatches || []).filter(isEventPinned),
+    ...(tennisMatches || []).filter(isEventPinned),
+    ...(soccerMatches || []).filter(isEventPinned),
   ];
 
   const hasMatches =

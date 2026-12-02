@@ -109,27 +109,37 @@ function CTSfullMarket() {
   );
   const sportKey = sportMap[String(sportId)] || "cricket";
   const auraMatchesList = useSelector((state) => {
-    const dedicated = state?.auraMatches?.[sportKey]?.matches?.data;
-    if (Array.isArray(dedicated) && dedicated.length > 0) return dedicated;
-    const pool = state?.auraMatches?.cricket?.matches?.data;
-    if (Array.isArray(pool) && pool.length > 0) return pool;
-    return EMPTY_MATCHES_ARRAY;
+    const dedicated = state?.auraMatches?.[sportKey]?.matches?.data || [];
+    const pool = state?.auraMatches?.cricket?.matches?.data || [];
+    const inplayMatches = state?.match?.matches?.data || [];
+    const all = [...dedicated, ...pool, ...inplayMatches];
+    return all.length > 0 ? all : EMPTY_MATCHES_ARRAY;
   });
 
   const currentMatch = useMemo(() => {
-    return (
-      auraMatchesList.find(
-        (m) =>
-          String(m?.eventId) === String(eventId) ||
-          String(m?.exEventId) === String(eventId) ||
-          String(m?._id) === String(eventId) ||
-          (marketId && String(m?.marketId) === String(marketId)) ||
-          (eventName &&
-            m?.eventName &&
-            m.eventName.trim().toLowerCase() ===
-              eventName.trim().toLowerCase()),
-      ) || null
+    const found = auraMatchesList.find(
+      (m) =>
+        String(m?.eventId) === String(eventId) ||
+        String(m?.exEventId) === String(eventId) ||
+        String(m?._id) === String(eventId) ||
+        (marketId && String(m?.marketId) === String(marketId)) ||
+        (eventName &&
+          m?.eventName &&
+          m.eventName.trim().toLowerCase() ===
+            eventName.trim().toLowerCase()),
     );
+    if (found) return found;
+
+    try {
+      if (typeof window !== "undefined" && window.sessionStorage) {
+        const stored = window.sessionStorage.getItem(`current_match_${eventId}`);
+        if (stored) return JSON.parse(stored);
+      }
+    } catch (_e) {
+      void _e;
+    }
+
+    return null;
   }, [auraMatchesList, eventId, marketId, eventName]);
 
   const hasFancy =
@@ -172,6 +182,12 @@ function CTSfullMarket() {
 
     // Register listener first
     socket.on("auraOddsUpdate", handler);
+
+    // Apply any fresh snapshot that arrived during component transition
+    const freshNow = getFreshAuraOddsCache(String(eventId || ""));
+    if (freshNow) {
+      setOddsData(freshNow);
+    }
 
     // Then subscribe
     const unsubscribe = subscribeToAuraOddsData({
@@ -224,13 +240,154 @@ function CTSfullMarket() {
     }
     if (
       list.length === 0 &&
-      Array.isArray(currentMatch?.matchOdds) &&
-      currentMatch.matchOdds.length > 0
+      Array.isArray(oddsData?.runners) &&
+      oddsData.runners.length > 0
     ) {
-      list.push(...currentMatch.matchOdds);
+      const effMin =
+        oddsData?.min ??
+        oddsData?.minBet ??
+        oddsData?.minL;
+      const effMax =
+        oddsData?.max ??
+        oddsData?.maxBet ??
+        oddsData?.maxL;
+      list.push({
+        marketId: oddsData?.marketId || marketId || eventId || "",
+        marketName: oddsData?.marketName || "Match Odds",
+        totalMatched: oddsData?.totalMatched || 0,
+        runnersData: oddsData?.runnersData || {},
+        min: effMin,
+        max: effMax,
+        runners: oddsData.runners,
+        oddsData: {
+          status: oddsData?.status || "OPEN",
+          totalMatched: oddsData?.totalMatched || 0,
+          min: effMin,
+          max: effMax,
+          runners: oddsData.runners,
+        },
+      });
     }
-    return list;
-  }, [oddsData?.matchOdds, oddsData?.betfair, currentMatch?.matchOdds]);
+    if (list.length === 0 && currentMatch) {
+      if (
+        Array.isArray(currentMatch.matchOdds) &&
+        currentMatch.matchOdds.length > 0
+      ) {
+        list.push(...currentMatch.matchOdds);
+      } else {
+        const rawRunners =
+          Array.isArray(currentMatch.matchRunners) &&
+          currentMatch.matchRunners.length > 0
+            ? currentMatch.matchRunners
+            : Array.isArray(currentMatch.runners) &&
+                currentMatch.runners.length > 0
+              ? currentMatch.runners
+              : Array.isArray(currentMatch.matchOdds?.runners) &&
+                  currentMatch.matchOdds.runners.length > 0
+                ? currentMatch.matchOdds.runners
+                : [];
+
+        if (rawRunners.length > 0) {
+          const effectiveMin =
+            currentMatch?.min ??
+            currentMatch?.minBet ??
+            currentMatch?.minL ??
+            currentMatch?.matchOdds?.min ??
+            currentMatch?.matchOdds?.minBet;
+          const effectiveMax =
+            currentMatch?.max ??
+            currentMatch?.maxBet ??
+            currentMatch?.maxL ??
+            currentMatch?.matchOdds?.max ??
+            currentMatch?.matchOdds?.maxBet;
+
+          const formattedRunners = rawRunners.map((r, idx) => {
+            let price = r?.price;
+            if (!price || (!price.back && !price.lay)) {
+              price = {
+                back: r?.backPrice
+                  ? [{ price: r.backPrice, size: r?.backSize || 0 }]
+                  : (Array.isArray(r?.back) ? r.back : []),
+                lay: r?.layPrice
+                  ? [{ price: r.layPrice, size: r?.laySize || 0 }]
+                  : (Array.isArray(r?.lay) ? r.lay : []),
+              };
+            }
+            return {
+              selectionId: r?.selectionId ?? idx + 1,
+              runnerName:
+                currentMatch.runnersData?.[String(r?.selectionId)] ||
+                currentMatch.runnersData?.[r?.selectionId] ||
+                r?.runnerName ||
+                r?.name ||
+                "",
+              status: r?.status || "ACTIVE",
+              handicap: r?.handicap ?? 0,
+              price,
+            };
+          });
+
+          list.push({
+            marketId:
+              currentMatch.marketId ||
+              currentMatch.exEventId ||
+              currentMatch._id ||
+              marketId ||
+              eventId ||
+              "",
+            marketName: currentMatch.marketName || "Match Odds",
+            totalMatched: currentMatch.totalMatched || 0,
+            runnersData: currentMatch.runnersData || {},
+            min: effectiveMin,
+            max: effectiveMax,
+            runners: formattedRunners,
+            oddsData: {
+              status: currentMatch.status || "OPEN",
+              totalMatched: currentMatch.totalMatched || 0,
+              min: effectiveMin,
+              max: effectiveMax,
+              runners: formattedRunners,
+            },
+          });
+        }
+      }
+    }
+
+    const getMarketSortWeight = (market) => {
+      const name = String(market?.marketName || "")
+        .trim()
+        .toLowerCase();
+
+      if (name.startsWith("match odds") || name === "match odds") {
+        return 0;
+      }
+
+      const ouMatch = name.match(
+        /(?:over\s*\/\s*under|o\s*\/\s*u)\s*(\d+(?:\.\d+)?)/i,
+      );
+      if (ouMatch) {
+        return 10 + parseFloat(ouMatch[1]);
+      }
+
+      if (name.includes("over") || name.includes("under")) {
+        const numMatch = name.match(/(\d+(?:\.\d+)?)/);
+        if (numMatch) {
+          return 10 + parseFloat(numMatch[1]);
+        }
+      }
+
+      return 1000;
+    };
+
+    return [...list].sort((a, b) => {
+      const weightA = getMarketSortWeight(a);
+      const weightB = getMarketSortWeight(b);
+      if (weightA !== weightB) {
+        return weightA - weightB;
+      }
+      return 0;
+    });
+  }, [oddsData, currentMatch, sportId, marketId, eventId]);
 
   // =========================================================
   // BOOKMAKER ODDS (REAL DATA ONLY)
@@ -240,10 +397,53 @@ function CTSfullMarket() {
       ? oddsData.bookmakers
       : [];
 
-    return bookmakers.filter(
+    const activeList = bookmakers.filter(
       (item) => item?.isClosed !== 1 && item?.oddsData?.status !== "CLOSED",
     );
-  }, [oddsData?.bookmakers]);
+
+    if (activeList.length > 0) return activeList;
+
+    if ((bm === "true" || currentMatch?.isBookmakers) && currentMatch) {
+      const runnersList = Array.isArray(currentMatch.runners)
+        ? currentMatch.runners
+        : [];
+      if (runnersList.length > 0) {
+        const formattedRunners = runnersList.map((r) => {
+          return {
+            selectionId: r.selectionId,
+            runnerName:
+              currentMatch.runnersData?.[String(r.selectionId)] ||
+              r.runnerName ||
+              "",
+            status: r.status || "ACTIVE",
+            handicap: r.handicap ?? 0,
+            price: { back: [], lay: [] },
+          };
+        });
+
+        return [
+          {
+            marketId: `bm_${currentMatch.marketId || currentMatch.exEventId || currentMatch._id}`,
+            marketName: "Bookmaker",
+            totalMatched: 0,
+            runnersData: currentMatch.runnersData || {},
+            min: currentMatch.min ?? currentMatch.minBet,
+            max: currentMatch.max ?? currentMatch.maxBet,
+            runners: formattedRunners,
+            oddsData: {
+              status: currentMatch.status || "OPEN",
+              totalMatched: 0,
+              min: currentMatch.min ?? currentMatch.minBet,
+              max: currentMatch.max ?? currentMatch.maxBet,
+              runners: formattedRunners,
+            },
+          },
+        ];
+      }
+    }
+
+    return [];
+  }, [oddsData?.bookmakers, bm, currentMatch]);
 
   // =========================================================
   // MARKET CATEGORIES
@@ -495,7 +695,13 @@ function CTSfullMarket() {
         sportId={sportId}
         eventId={eventId}
         eventName={eventName}
-        openDate={openDate}
+        openDate={
+          openDate ||
+          currentMatch?.openDate ||
+          currentMatch?.eventTime ||
+          currentMatch?.stime ||
+          ""
+        }
         inPlay={isInPlay}
         preBet={isPreBet}
         statusText={matchOddsStatus}

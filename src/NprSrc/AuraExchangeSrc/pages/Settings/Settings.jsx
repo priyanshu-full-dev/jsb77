@@ -1,267 +1,319 @@
 import { useState, useEffect } from "react";
-import { Settings, RefreshCw } from "lucide-react";
-import {
-  selectSiteHeaderColor,
-  selectSiteLoginColor,
-  selectSiteTopHeaderColor,
-} from "../../../../utils/helper/commonSelectors";
-import { useSelector } from "react-redux";
-import { themeColors } from "../../utils/themeColors";
-import {
-  usePrimaryColor,
-  useSecondaryColor,
-  useSecondaryTextColor,
-} from "../../hooks/useThemeColors";
 import { useNavigate } from "react-router-dom";
-import { toast } from "react-toastify"; // Added import
+import { IoSettingsSharp } from "react-icons/io5";
+import { IoMdClose } from "react-icons/io";
+import { FaPencilAlt } from "react-icons/fa";
+import { toast } from "react-toastify";
+
+const DEFAULT_STAKES = [
+  { id: 1, buttonValue: "1000", newValue: "1000" },
+  { id: 2, buttonValue: "10000", newValue: "10000" },
+  { id: 3, buttonValue: "30000", newValue: "30000" },
+  { id: 4, buttonValue: "50000", newValue: "50000" },
+  { id: 5, buttonValue: "100000", newValue: "100000" },
+  { id: 6, buttonValue: "150000", newValue: "150000" },
+  { id: 7, buttonValue: "300000", newValue: "300000" },
+  { id: 8, buttonValue: "500000", newValue: "500000" },
+];
+
+const ToggleSwitch = ({ checked, onChange }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    onClick={() => onChange(!checked)}
+    className={`relative inline-flex items-center w-[48px] h-[30px] rounded-[6px] transition-colors cursor-pointer shrink-0 ${
+      checked ? "bg-[#60a828]" : "bg-[#97a7b3]"
+    }`}
+  >
+    <span
+      className={`inline-block w-[16px] h-[24px] rounded-[4px] bg-white shadow transition-transform ${
+        checked ? "translate-x-[29px]" : "translate-x-[3px]"
+      }`}
+    >
+      <span className="block w-[4px] h-[4px] rounded-full bg-gray-400 mx-auto mt-[10px]" />
+    </span>
+  </button>
+);
 
 export default function SettingsPage() {
-  const headerColor = useSelector(selectSiteHeaderColor());
-  const LoginButtonColor = useSelector(selectSiteLoginColor());
-  const TopHeaderColor = useSelector(selectSiteTopHeaderColor());
-  const SecondaryTextColor = useSecondaryTextColor();
-
-  const defaultTheme = {
-    id: "DefaultSiteTheme",
-    name: "DefaultSiteTheme",
-    Primary: {
-      start: TopHeaderColor?.start || "#000000",
-      end: TopHeaderColor?.end || "#000000",
-    },
-    PrimaryTextColor: "black",
-    SecondaryTextColor: "black",
-    Secondary: {
-      start: LoginButtonColor?.start || "#000000",
-      end: LoginButtonColor?.end || "#000000",
-    },
-    gradient: {
-      start: headerColor?.start || "#000000",
-      middle: "#fff",
-      end: headerColor?.end || "#000000",
-    },
-  };
-
-  const [selectedTheme, setSelectedTheme] = useState(() => {
-    const savedTheme = localStorage.getItem("themeData");
-    return savedTheme ? JSON.parse(savedTheme) : defaultTheme;
-  });
-
-  // const [isDarkMode, setIsDarkMode] = useState(() => {
-  //   const savedTheme = localStorage.getItem("theme");
-  //   if (savedTheme === "dark") return true;
-  //   if (savedTheme === "light") return false;
-  //   return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  // });
-
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    const savedTheme = localStorage.getItem("theme");
-    if (savedTheme === "dark") return true;
-    return false;
-  });
-
-  useEffect(() => {
-    localStorage.setItem("themeData", JSON.stringify(selectedTheme));
-    localStorage.setItem("theme", isDarkMode ? "dark" : "light");
-    window.dispatchEvent(new Event("themeChanged"));
-    document.documentElement.classList.toggle("dark", isDarkMode);
-  }, [selectedTheme, isDarkMode]);
-
-  const toggleDarkMode = () => {
-    setIsDarkMode((prev) => !prev);
-  };
-
-  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [isEditingStakes, setIsEditingStakes] = useState(false);
 
-  const [stakes, setStakes] = useState([
-    { id: 1, buttonValue: "100", newValue: "100" },
-    { id: 2, buttonValue: "200", newValue: "200" },
-    { id: 3, buttonValue: "500", newValue: "500" },
-    { id: 4, buttonValue: "1000", newValue: "1000" },
-    { id: 5, buttonValue: "2000", newValue: "2000" },
-    { id: 6, buttonValue: "5000", newValue: "5000" },
-    { id: 7, buttonValue: "10000", newValue: "10000" },
-    { id: 8, buttonValue: "25000", newValue: "25000" },
-  ]);
+  const [defaultStake, setDefaultStake] = useState(
+    () => localStorage.getItem("defaultStake") || ""
+  );
+
+  const [stakes, setStakes] = useState(() => {
+    try {
+      const saved = localStorage.getItem("stakes");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((s, idx) => ({
+            id: s.id ?? idx + 1,
+            buttonValue: String(s.buttonValue ?? s.newValue ?? ""),
+            newValue: String(s.newValue ?? s.buttonValue ?? ""),
+          }));
+        }
+      }
+    } catch {
+      // ignore parse errors
+    }
+    return DEFAULT_STAKES;
+  });
+
+  const [selectedStakeIds, setSelectedStakeIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem("selectedStakeIds");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [1, 2, 3, 4, 5, 6];
+  });
+
+  const [highlightOddsChange, setHighlightOddsChange] = useState(
+    () => localStorage.getItem("highlightOddsChange") !== "false"
+  );
+  const [acceptAnyOddsFancy, setAcceptAnyOddsFancy] = useState(
+    () => localStorage.getItem("acceptAnyOddsFancy") !== "false"
+  );
+  const [acceptAnyOddsSportsbook, setAcceptAnyOddsSportsbook] = useState(
+    () => localStorage.getItem("acceptAnyOddsSportsbook") !== "false"
+  );
+  const [winCommission, setWinCommission] = useState(
+    () => localStorage.getItem("winForecastCommission") === "true"
+  );
 
   useEffect(() => {
-    const savedStakes = localStorage.getItem("stakes");
-    if (savedStakes) {
-      try {
-        const parsedStakes = JSON.parse(savedStakes);
-        if (Array.isArray(parsedStakes)) {
-          setStakes(parsedStakes);
-        }
-      } catch (err) {
-        console.error("Failed to parse saved stakes:", err);
-      }
-    }
+    window.scrollTo(0, 0);
   }, []);
 
-  const handleInputChange = (id, value) => {
-    const updatedStakes = stakes.map((stake) =>
-      stake.id === id ? { ...stake, newValue: value } : stake,
+  const handleStakeInputChange = (id, value) => {
+    const clean = value.replace(/[^0-9]/g, "");
+    setStakes((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, newValue: clean } : s))
     );
-    setStakes(updatedStakes);
   };
 
-  const handleSubmit = (e) => {
-    e?.preventDefault();
+  const toggleQuickStake = (id, value) => {
+    setSelectedStakeIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+    if (!defaultStake) {
+      setDefaultStake(String(value));
+    }
+  };
+
+  const handleSave = () => {
     setLoading(true);
-    setTimeout(() => {
-      try {
-        const updatedStakes = stakes.map((stake) => ({
-          ...stake,
-          buttonValue: stake.newValue,
-        }));
-        setStakes(updatedStakes);
-        localStorage.setItem("stakes", JSON.stringify(updatedStakes));
-        toast.success("Stake values saved successfully!");
-        navigate("/");
-      } catch (error) {
-        toast.error("Failed to save stake values");
-      } finally {
-        setLoading(false);
-      }
-    }, 500);
+    try {
+      const updatedStakes = stakes.map((s) => ({
+        ...s,
+        buttonValue: s.newValue || s.buttonValue || "100",
+        newValue: s.newValue || s.buttonValue || "100",
+      }));
+      setStakes(updatedStakes);
+      localStorage.setItem("stakes", JSON.stringify(updatedStakes));
+      localStorage.setItem("defaultStake", defaultStake);
+      localStorage.setItem("selectedStakeIds", JSON.stringify(selectedStakeIds));
+      localStorage.setItem("highlightOddsChange", String(highlightOddsChange));
+      localStorage.setItem("acceptAnyOddsFancy", String(acceptAnyOddsFancy));
+      localStorage.setItem("acceptAnyOddsSportsbook", String(acceptAnyOddsSportsbook));
+      localStorage.setItem("winForecastCommission", String(winCommission));
+
+      toast.success("Settings saved successfully!");
+      navigate(-1);
+    } catch {
+      toast.error("Failed to save settings");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="bg-light-bg dark:bg-dark-bg text-gray-800 border-b border-[#ddd] pb-1">
+    <div className="min-h-screen w-full bg-[#ededed] text-[#1e293b] flex flex-col select-none">
+      {/* 1. Golden Yellow Top Header */}
       <div
-        className="flex items-center justify-start p-2.5 shadow-md"
-        style={{ background: usePrimaryColor() }}
+        className="w-full h-[46px] flex items-center justify-between pl-3 shrink-0"
+        style={{
+          background: "linear-gradient(180deg, #FFCA28 0%, #F7A600 100%)",
+        }}
       >
-        <Settings
-          className="mr-2 h-6 w-6"
-          style={{ color: SecondaryTextColor }}
-        />
-        <h1
-          className="text-md font-extrabold"
-          style={{ color: SecondaryTextColor }}
+        <div className="flex items-center gap-2">
+          <IoSettingsSharp size={19} className="text-black" />
+          <h1 className="font-bold text-[16px] text-black">Setting</h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="border-l border-black/15 h-[46px] w-[46px] flex items-center justify-center cursor-pointer hover:bg-black/5 transition"
+          aria-label="Close Settings"
         >
-          Settings
-        </h1>
+          <IoMdClose className="text-[22px] text-black" />
+        </button>
       </div>
-      <div className="flex-1 overflow-y-auto pb-1">
-        <div className="mb-1">
-          <div
-            style={{
-              background: "linear-gradient(-180deg, #2e4b5e 0, #243a48 82%)",
-            }}
-            className="flex items-center justify-between  p-1.5"
-          >
-            <h2 className="text-[15px] font-extrabold text-white">Theme</h2>
-            <button
-              className="flex items-center space-x-1 rounded-md text-white px-3 text-sm font-medium shadow-sm"
-              onClick={() => {
-                setSelectedTheme(defaultTheme); // Fixed to use defaultTheme object
-                toast.info("Theme reset to default");
-              }}
-            >
-              <span className="font-extrabold">Default</span>
-              <RefreshCw className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="bg-white p-4 dark:bg-dark-bg">
-            <div className="grid grid-cols-5 gap-3 place-content-center place-items-center">
-              {themeColors.map((theme) => (
-                <button
-                  key={theme.id}
-                  className={`relative flex h-10 w-10 items-center justify-center rounded-full border-4 border-black transition-all duration-200 `}
-                  onClick={() => setSelectedTheme(theme)}
-                  aria-label={`Select ${theme.id} theme`}
-                >
-                  <div
-                    className="absolute inset-0 rounded-full"
-                    style={{
-                      background: `linear-gradient(180deg, ${theme.gradient.start} 49%, ${theme.gradient.middle} 0, ${theme.gradient.middle} 51%, ${theme.Primary.end} 0)`,
-                    }}
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
 
-        <div className="mb-1">
-          <div className="flex items-center bg-[#2c3e50] p-1.5">
-            <h2 className="text-[15px] font-bold text-white">Stake</h2>
-          </div>
-          <div className="bg-light-bg dark:bg-dark-bg p-1">
-            <h3 className="mb-3 mt-2 text-sm font-extrabold text-black dark:text-white">
-              Quick Stakes
-            </h3>
-            <div className="grid grid-cols-4 gap-2">
-              {stakes.map((stake) => (
-                <input
-                  key={stake.id}
-                  value={stake.newValue}
-                  type="text"
-                  onChange={(e) => handleInputChange(stake.id, e.target.value)}
-                  className="border-[3px] border-solid text-[13px] p-1.5 text-center 
-                  [border-image:conic-gradient(#6ca7ec,#2222b9,#6ca7ec,#2222b9,#6ca7ec,#2222b9,#6ca7ec)_1]
-                  focus:outline-none focus:shadow-none focus:rounded-none focus:bg-[white]"
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-        {/* <div className="mb-1">
-          <div className="flex items-center justify-between bg-[#2c3e50] p-1.5">
-            <h2 className="text-sm font-extrabold text-white">Dark/Light Mode</h2>
-          </div>
-          <div className="bg-white p-4 dark:bg-dark-bg">
-            <label className="flex items-center space-x-3">
-              <span className="text-sm font-medium text-gray-800 dark:text-white">Toggle Dark Mode</span>
+      {/* 2. Stake Section */}
+      <div
+        className="px-3 py-1.5 text-white font-bold text-[13.5px]"
+        style={{
+          background: "linear-gradient(180deg, #2E4B5E 0%, #243A48 100%)",
+        }}
+      >
+        Stake
+      </div>
+
+      <div className="bg-white px-3 py-3 border-b border-gray-200 flex items-center gap-3">
+        <label className="text-[14px] text-[#334155] font-medium whitespace-nowrap">
+          Default stake
+        </label>
+        <input
+          type="number"
+          value={defaultStake}
+          onChange={(e) => setDefaultStake(e.target.value)}
+          className="w-[140px] h-[36px] px-3 rounded-[5px] border border-[#cbd5e1] text-[14px] font-semibold text-black focus:outline-none focus:border-[#2E4B5E]"
+        />
+      </div>
+
+      <div className="bg-white px-3 py-3 border-b border-gray-200 space-y-3">
+        <p className="text-[14px] text-[#334155] font-medium">Quick Stakes</p>
+
+        <div className="grid grid-cols-4 gap-2">
+          {stakes.map((stake) => {
+            const isSelected = selectedStakeIds.includes(stake.id);
+            return isEditingStakes ? (
+              <input
+                key={stake.id}
+                type="text"
+                inputMode="numeric"
+                value={stake.newValue}
+                onChange={(e) => handleStakeInputChange(stake.id, e.target.value)}
+                className="h-[34px] rounded-[5px] border border-[#0284c7] bg-white text-center text-[13px] font-bold text-black focus:outline-none"
+              />
+            ) : (
               <button
-                onClick={toggleDarkMode}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 focus:outline-none ${
-                  isDarkMode ? "bg-blue-600" : "bg-gray-300"
+                key={stake.id}
+                type="button"
+                onClick={() => toggleQuickStake(stake.id, stake.buttonValue)}
+                className={`h-[34px] rounded-[5px] text-[13px] font-bold transition cursor-pointer ${
+                  isSelected
+                    ? "bg-gradient-to-b from-[#FFDE59] to-[#F7B500] border border-[#c68a00] text-black shadow-2xs"
+                    : "bg-white border border-[#cbd5e1] text-black hover:bg-gray-50"
                 }`}
               >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ${
-                    isDarkMode ? "translate-x-5" : "translate-x-1"
-                  }`}
-                />
+                {stake.newValue || stake.buttonValue}
               </button>
-            </label>
-          </div>
-        </div> */}
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsEditingStakes((prev) => !prev)}
+          className="w-full h-[38px] rounded-[6px] bg-[#f1f5f9] hover:bg-[#e2e8f0] border border-[#cbd5e1] text-[#0f172a] font-bold text-[14px] flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+          <span>{isEditingStakes ? "Done Editing" : "Edit Stakes"}</span>
+          <FaPencilAlt size={13} />
+        </button>
       </div>
 
-      <div className="p-1">
+      {/* 3. Odds Section */}
+      <div
+        className="px-3 py-1.5 text-white font-bold text-[13.5px]"
+        style={{
+          background: "linear-gradient(180deg, #2E4B5E 0%, #243A48 100%)",
+        }}
+      >
+        Odds
+      </div>
+      <div className="bg-white px-3 py-3 border-b border-gray-200 flex items-center justify-between">
+        <span className="text-[14px] text-[#334155] font-medium">
+          Highlight when odds change
+        </span>
+        <ToggleSwitch
+          checked={highlightOddsChange}
+          onChange={setHighlightOddsChange}
+        />
+      </div>
+
+      {/* 4. FancyBet/BookMaker Section */}
+      <div
+        className="px-3 py-1.5 text-white font-bold text-[13.5px]"
+        style={{
+          background: "linear-gradient(180deg, #2E4B5E 0%, #243A48 100%)",
+        }}
+      >
+        FancyBet/BookMaker
+      </div>
+      <div className="bg-white px-3 py-3 border-b border-gray-200 flex items-center justify-between">
+        <span className="text-[14px] text-[#334155] font-medium">
+          Accept Any Odds
+        </span>
+        <ToggleSwitch
+          checked={acceptAnyOddsFancy}
+          onChange={setAcceptAnyOddsFancy}
+        />
+      </div>
+
+      {/* 5. SportsBook Section */}
+      <div
+        className="px-3 py-1.5 text-white font-bold text-[13.5px]"
+        style={{
+          background: "linear-gradient(180deg, #2E4B5E 0%, #243A48 100%)",
+        }}
+      >
+        SportsBook
+      </div>
+      <div className="bg-white px-3 py-3 border-b border-gray-200 flex items-center justify-between">
+        <span className="text-[14px] text-[#334155] font-medium">
+          Accept Any Odds
+        </span>
+        <ToggleSwitch
+          checked={acceptAnyOddsSportsbook}
+          onChange={setAcceptAnyOddsSportsbook}
+        />
+      </div>
+
+      {/* 6. Win Selection forecast Section */}
+      <div
+        className="px-3 py-1.5 text-white font-bold text-[13.5px]"
+        style={{
+          background: "linear-gradient(180deg, #2E4B5E 0%, #243A48 100%)",
+        }}
+      >
+        Win Selection forecast
+      </div>
+      <div className="bg-white px-3 py-3 border-b border-gray-200 flex items-center justify-between">
+        <span className="text-[14px] text-[#334155] font-medium">
+          With Commission
+        </span>
+        <ToggleSwitch checked={winCommission} onChange={setWinCommission} />
+      </div>
+
+      {/* 7. Bottom Cancel & Save Buttons */}
+      <div className="px-3 py-4 grid grid-cols-2 gap-3 mt-auto bg-[#ededed]">
         <button
-          className="w-full rounded-lg text-xl font-extrabold text-white"
-          onClick={handleSubmit}
+          type="button"
+          onClick={() => navigate(-1)}
+          className="h-[42px] rounded-[6px] bg-white hover:bg-gray-50 border border-[#cbd5e1] text-black font-bold text-[15px] transition cursor-pointer shadow-2xs"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={loading}
+          className="h-[42px] rounded-[6px] text-black font-bold text-[15px] transition cursor-pointer shadow-2xs disabled:opacity-60"
           style={{
-            background: useSecondaryColor(),
-            height: "45px",
+            background: "linear-gradient(180deg, #FFCA28 0%, #F7A600 100%)",
           }}
         >
-          {loading && (
-            <svg
-              className="animate-spin h-5 w-5 mr-2 text-white inline-block"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              ></circle>
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-              ></path>
-            </svg>
-          )}
           {loading ? "Saving..." : "Save"}
         </button>
       </div>

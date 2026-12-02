@@ -29,6 +29,8 @@ import Profile from "./AuraExchangeSrc/pages/Account/Profile";
 import RollingCommission from "./AuraExchangeSrc/pages/Account/rolling-commission";
 import UserSingleBet from "./AuraExchangeSrc/pages/Account/UserSingleBet";
 import Account from "./AuraExchangeSrc/pages/Account";
+import OpenBetsPage from "./AuraExchangeSrc/pages/Account/OpenBetsPage";
+import SettingsPage from "./AuraExchangeSrc/pages/Settings/Settings";
 import AuraWithdraw from "./AuraExchangeSrc/pages/Withdraw/Withdraw";
 import LayoutFullPage from "./AuraExchangeSrc/components/LayoutFullPage";
 import CTSfullMarket from "./AuraExchangeSrc/pages/FullMarket/CTSfullMarket";
@@ -248,7 +250,25 @@ export const NprRouter = createBrowserRouter([
     ],
   },
 
-  // 3. AuraExchange Full Market Layout (Exchange Odds, Bookmaker, Fancy, Betslip)
+  // 3. Standalone Open Bets & Settings Pages (no TopHeader, no BottomNav)
+  {
+    path: "/open-bets",
+    element: (
+      <ProtectedRoute navigateTo="/login">
+        <OpenBetsPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/settings",
+    element: (
+      <ProtectedRoute navigateTo="/login">
+        <SettingsPage />
+      </ProtectedRoute>
+    ),
+  },
+
+  // 4. AuraExchange Full Market Layout (Exchange Odds, Bookmaker, Fancy, Betslip)
   {
     element: (
       <ProtectedRoute navigateTo="/login">

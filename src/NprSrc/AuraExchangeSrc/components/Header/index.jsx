@@ -239,6 +239,7 @@ function Header() {
     "/activity-log",
     "/settings",
     "/deposit",
+    "/open-bets",
     "/withdraw",
     "/withdrawal",
     "/m/withdrawal",
@@ -276,6 +277,11 @@ function Header() {
     >
       {/* HEADER */}
       <TopHeader headerColor={headerColor} />
+
+      {/* NEWS */}
+      {loginType &&
+        !["/account", "/myprofile", "/multi-market", "/rolling-commission", "/account-statement", "/bets-history", "/bet-history", "/profit-loss", "/password-history", "/activity-log", "/settings", "/deposit", "/withdraw", "/userBetHistory", "/open-bets"].includes(location.pathname) &&
+        !location.pathname.startsWith("/full-market") && <News />}
 
       {!hideTopNav && (
         <>

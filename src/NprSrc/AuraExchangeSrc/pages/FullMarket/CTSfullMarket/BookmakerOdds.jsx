@@ -113,11 +113,23 @@ const MarketContainer = React.memo(function MarketContainer({ market }) {
     () =>
       placedBets.filter(
         (pb) =>
-          pb?.marketId == marketId &&
-          pb.market == marketName &&
-          pb.event == eventName,
+          String(pb?.marketId) === String(marketId) &&
+          (!pb?.market || !marketName || pb.market === marketName),
       ),
-    [placedBets, marketId, marketName, eventName],
+    [placedBets, marketId, marketName],
+  );
+
+  const cashoutRunnerData = useMemo(
+    () =>
+      marketRunners.map((runner) => ({
+        selectionId: runner.selectionId,
+        runnerName: runner.runnerName,
+        selectionName: runner.runnerName,
+        name: runner.runnerName,
+        price: runner.price,
+        status: runner.status,
+      })),
+    [marketRunners],
   );
 
   return (
@@ -138,14 +150,7 @@ const MarketContainer = React.memo(function MarketContainer({ market }) {
               filteredBets={placedBetsInThisMarket}
               runningData={marketRunners}
               odds={marketRunners}
-              runnerData={marketRunners.map((runner) => ({
-                selectionId: runner.selectionId,
-                runnerName: runner.runnerName,
-                selectionName: runner.runnerName,
-                name: runner.runnerName,
-                price: runner.price,
-                status: runner.status,
-              }))}
+              runnerData={cashoutRunnerData}
               eventId={eventId}
               legueId={competitionId}
               matchId={eventId}
@@ -210,10 +215,10 @@ const MarketContainer = React.memo(function MarketContainer({ market }) {
             {/* Row 2 */}
             <div className="w-full h-full flex flex-row items-center justify-between  border-b-[1px] border-[#7e97a7] bg-[#faf8d8] border-t-[0.3px]">
               <div
-                className={`flex flex-grow w-[${isMobile ? "65%" : "30%"
-                  }]  pl-2 pr-1`}
+                className={`flex shrink-0 ${isMobile ? "w-[65%]" : "w-[30%]"
+                  }  pl-2 pr-1`}
               >
-                <div className="w-full text-[12px] h-[20px] font-bold bg-[#bed5d8] rounded-[3px] flex justify-center">
+                <div className="w-full text-[12px] h-[20px] font-bold bg-[#bed5d8] rounded-[3px] flex justify-center items-center">
                   <div>
                     <span className="text-[#315195] text-[10px] font-bold">
                       Min/Max &nbsp;
@@ -231,24 +236,16 @@ const MarketContainer = React.memo(function MarketContainer({ market }) {
                 </div>
               </div>
               <div
-                className={`flex flex-row flex-grow w-[${isMobile ? "35%" : "70%"
-                  }]`}
+                className={`flex flex-row shrink-0 ${isMobile ? "w-[35%]" : "w-[70%]"
+                  }`}
               >
                 <div
-                  className={`w-full flex flex-grow basis-[${isMobile ? 1 / 2 : 1 / 6
-                    }%] py-1 text-xs font-bold items-center justify-center ${isMobile
-                      ? "bg-[linear-gradient(90deg,_rgba(130,183,221,0.15)_0%,_rgba(130,183,221,0.8)_65%)]"
-                      : "bg-[linear-gradient(90deg,_rgba(130,183,221,0.15)_0%,_rgba(130,183,221,0.8)_65%)]"
-                    }`}
+                  className="flex flex-1 py-1 text-xs font-bold items-center justify-center bg-[linear-gradient(90deg,_rgba(130,183,221,0.15)_0%,_rgba(130,183,221,0.8)_65%)]"
                 >
                   Back
                 </div>
                 <div
-                  className={`w-full flex flex-grow basis-[${isMobile ? 1 / 2 : 1 / 6
-                    }%] py-1 text-xs font-bold items-center justify-center ${isMobile
-                      ? "bg-[linear-gradient(270deg,_rgba(231,170,184,0.15)_5%,_rgba(231,170,184,0.8)_60%)]"
-                      : "bg-[linear-gradient(270deg,_rgba(231,170,184,0.15)_5%,_rgba(231,170,184,0.8)_60%)]"
-                    }`}
+                  className="flex flex-1 py-1 text-xs font-bold items-center justify-center bg-[linear-gradient(270deg,_rgba(231,170,184,0.15)_5%,_rgba(231,170,184,0.8)_60%)]"
                 >
                   Lay
                 </div>
@@ -439,8 +436,8 @@ export const MarketRunnerContainer = React.memo(
         <div className="w-full flex items-stretch justify-between min-h-11 border-b-[1px] border-[#7e97a7] ">
           {/* Runner Column */}
           <div
-            className={`flex flex-col justify-center w-[${isMobile ? "65%" : "30%"
-              }] pl-2 pr-1 py-1`}
+            className={`flex flex-col justify-center shrink-0 ${isMobile ? "w-[65%]" : "w-[30%]"
+              } pl-2 pr-1 py-1`}
           >
             <p className="text-[13px] font-bold text-black ">
               {runnerName || "unknown"}
@@ -492,7 +489,7 @@ export const MarketRunnerContainer = React.memo(
 
           <div
             className={`${isRunnerSuspended ? "aura-suspended" : ""
-              } flex flex-wrap flex-grow w-[${isMobile ? "35%" : "70%"}]`}
+              } flex flex-wrap shrink-0 ${isMobile ? "w-[35%]" : "w-[70%]"}`}
             data-label={
               isRunnerSuspended
                 ? (statusInactive

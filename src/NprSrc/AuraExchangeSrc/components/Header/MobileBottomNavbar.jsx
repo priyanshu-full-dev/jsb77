@@ -85,14 +85,15 @@ function MobileBottomNavbar() {
         }}
       >
         {/* 1. Home */}
-        <NavLink
-          to="/"
-          className="text-white flex flex-col justify-center items-center h-[56px] flex-1 transition hover:bg-white/5"
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="text-white flex flex-col justify-center items-center h-[56px] flex-1 transition hover:bg-white/5 cursor-pointer"
           style={isHome ? activeGradient : undefined}
         >
           <FaHome size={22} className="text-white mb-1" />
           <span className="text-[11px] font-bold leading-none">Home</span>
-        </NavLink>
+        </button>
 
         {/* 2. In-Play */}
         <NavLink
@@ -128,7 +129,7 @@ function MobileBottomNavbar() {
 
         {/* 5. Account */}
         <div
-          onClick={() => navigate("/members")}
+          onClick={() => navigate("/account")}
           className="text-white flex flex-col justify-center items-center h-[56px] flex-1 cursor-pointer transition hover:bg-white/5"
           style={isAccount ? activeGradient : undefined}
         >

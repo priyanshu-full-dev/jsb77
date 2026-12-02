@@ -28,7 +28,7 @@ import MarketCell from "./MarketCell";
 
 import { FaArrowRight } from "react-icons/fa";
 
-import FancyBook from "../../../../../NprSrc/AuraExchangeSrc/components/Popup/FancyBook";
+import FancyBook from "../../../components/Popup/FancyBook";
 
 import { Premiumcricket } from "../../../../../utils/helper/commonSelectors";
 
@@ -859,31 +859,31 @@ const FancyTabPane = ({ selectedFancyFilterTab, fancyOdds, scoreData }) => {
                     }}
                     activeInfoId={activeInfoId}
                     setActiveInfoId={setActiveInfoId}
-                  />
+                  >
+                    {LocalDataWithSelectionId?.length > 0 &&
+                      (() => {
+                        const againstVal = getSumOfAgainstForSingleSelection(
+                          LocalDataWithSelectionId,
 
-                  {LocalDataWithSelectionId?.length > 0 &&
-                    (() => {
-                      const againstVal = getSumOfAgainstForSingleSelection(
-                        LocalDataWithSelectionId,
+                          betBackSize,
 
-                        betBackSize,
+                          betLaySize,
+                        );
 
-                        betLaySize,
-                      );
+                        const numVal = Number(againstVal || 0);
 
-                      const numVal = Number(againstVal || 0);
-
-                      return (
-                        <span className="flex items-center text-[#D0021B] cursor-pointer text-[10px] font-bold mt-0.5">
-                          <FaArrowRight
-                            className="mr-0.5 inline-block"
-                            size={10.5}
-                            style={{ stroke: "currentColor", strokeWidth: 24 }}
-                          />
-                          -{Math.abs(numVal).toFixed(2)}
-                        </span>
-                      );
-                    })()}
+                        return (
+                          <span className="flex items-center text-[#D0021B] cursor-pointer text-[11px] font-bold mt-0.5">
+                            <FaArrowRight
+                              className="mr-0.5 inline-block"
+                              size={11.5}
+                              style={{ stroke: "currentColor", strokeWidth: 24 }}
+                            />
+                            -{Math.abs(numVal).toFixed(2)}
+                          </span>
+                        );
+                      })()}
+                  </FancyBook>
                 </div>
 
                 {/* Odds Cells */}
@@ -943,7 +943,7 @@ const FancyTabPane = ({ selectedFancyFilterTab, fancyOdds, scoreData }) => {
                             fontFamily: "Tahoma, Helvetica, sans-serif",
                           }}
                         >
-                          {layPrice ?? "0"}
+                          {layPrice ? layPrice : ""}
                         </p>
 
                         <p
@@ -954,7 +954,7 @@ const FancyTabPane = ({ selectedFancyFilterTab, fancyOdds, scoreData }) => {
                             fontFamily: "Tahoma, Helvetica, sans-serif",
                           }}
                         >
-                          {laySize ?? "0"}
+                          {laySize ? laySize : ""}
                         </p>
                       </div>
 
@@ -985,7 +985,7 @@ const FancyTabPane = ({ selectedFancyFilterTab, fancyOdds, scoreData }) => {
                             fontFamily: "Tahoma, Helvetica, sans-serif",
                           }}
                         >
-                          {backPrice ?? "0"}
+                          {backPrice ? backPrice : ""}
                         </p>
 
                         <p
@@ -996,7 +996,7 @@ const FancyTabPane = ({ selectedFancyFilterTab, fancyOdds, scoreData }) => {
                             fontFamily: "Tahoma, Helvetica, sans-serif",
                           }}
                         >
-                          {backSize ?? "0"}
+                          {backSize ? backSize : ""}
                         </p>
                       </div>
                     </div>
@@ -1350,8 +1350,8 @@ export const MarketRunnerContainer = React.memo(
           {/* Runner Column */}
 
           <div
-            className={`flex flex-col justify-center w-[${isMobile ? "65%" : "30%"
-              }] pl-2 pr-1 py-1`}
+            className={`flex flex-col justify-center shrink-0 ${isMobile ? "w-[65%]" : "w-[30%]"
+              } pl-2 pr-1 py-1`}
           >
             <p className="text-[13px] font-bold text-black dark:text-white">
               {runnerName || "unknown"}
@@ -1362,7 +1362,7 @@ export const MarketRunnerContainer = React.memo(
             <div className="flex flex-row items-center">
               {placedBetCalculation !== 0 && (
                 <p
-                  className={`flex flex-row items-center text-[10px] font-bold ${placedBetCalculation > 0
+                  className={`flex flex-row items-center text-[11px] font-bold ${placedBetCalculation > 0
                     ? "text-[#228B22]"
                     : "text-[#D0021B]"
                     }`}
@@ -1370,7 +1370,7 @@ export const MarketRunnerContainer = React.memo(
                   <span>
                     <FaArrowRight
                       className="mr-1 inline-block"
-                      size={10.5}
+                      size={11.5}
                       style={{ stroke: "currentColor", strokeWidth: 24 }}
                     />
                   </span>
@@ -1419,7 +1419,7 @@ export const MarketRunnerContainer = React.memo(
                 : ""
               }
 
-                flex flex-wrap flex-grow w-[${isMobile ? "35%" : "70%"}]`}
+                flex flex-wrap shrink-0 ${isMobile ? "w-[35%]" : "w-[70%]"}`}
             data-label={
               !isActiveStatus(normalizedRunnerStatus) ||
                 !isActiveStatus(normalizedMarketStatus) ||

@@ -93,13 +93,30 @@ function MatchDetailsBanner({
   const [liveTv, setLiveTv] = useState(false);
   const [tvMatchId, setTvMatchId] = useState(null);
 
-  const [activeTab, setActiveTab] = useState("score");
+  const [activeTab, setActiveTab] = useState(null);
 
   const [scoreData, setScoreData] = useState(null);
 
   const [scoreLoading, setScoreLoading] = useState(false);
 
+  const [initialScoreChecked, setInitialScoreChecked] = useState(false);
+
   const [scoreError, setScoreError] = useState("");
+
+  const hasScore = useMemo(() => {
+    return Boolean(
+      (Array.isArray(scoreData?.teams) && scoreData.teams.length > 0) ||
+      (Array.isArray(scoreData?.data?.teams) && scoreData.data.teams.length > 0)
+    );
+  }, [scoreData]);
+
+  useEffect(() => {
+    if (hasScore) {
+      setActiveTab((prev) => (!prev || prev === "score" ? "score" : prev));
+    } else {
+      setActiveTab((prev) => (prev === "score" ? null : prev));
+    }
+  }, [hasScore]);
 
   // Share the same live scoreboard payload with the Fancy UI.
   useEffect(() => {
@@ -110,7 +127,9 @@ function MatchDetailsBanner({
   useEffect(() => {
     setScoreData(null);
     setScoreError("");
-  }, [sportId, eventId, liveTv, activeTab]);
+    setActiveTab(null);
+    setInitialScoreChecked(false);
+  }, [sportId, eventId]);
 
   const [searchParams] = useSearchParams();
 
@@ -271,17 +290,19 @@ function MatchDetailsBanner({
   useEffect(() => {
     // Cricket scoreboard stays fresh while the market page is open so Fancy UI
     // can use the same score payload. Soccer and Tennis fetch scores when the
-    // user opens TV and selects the Live Score tab.
+    // match is in play or when TV is open.
     const isCricket = String(sportId) === "4";
     const isSoccerOrTennis = String(sportId) === "1" || String(sportId) === "2";
 
     if (
       !eventId ||
-      (!isCricket && (!isSoccerOrTennis || !liveTv || activeTab !== "score"))
+      (!isCricket && (!isSoccerOrTennis || (!liveTv && !isInPlay)))
     ) {
+      if (!isCricket && !isSoccerOrTennis) {
+        setInitialScoreChecked(true);
+      }
       return;
     }
-
     let mounted = true;
 
     let intervalId = null;
@@ -663,8 +684,8 @@ function MatchDetailsBanner({
             rawScore1 !== undefined && rawScore1 !== null && String(rawScore1).trim() !== "" && String(rawScore1).trim() !== "-"
               ? String(rawScore1).trim()
               : teamScore && teamScore !== "-"
-              ? teamScore
-              : "";
+                ? teamScore
+                : "";
 
           const score2 =
             rawScore2 !== undefined && rawScore2 !== null && String(rawScore2).trim() !== "" && String(rawScore2).trim() !== "-"
@@ -881,10 +902,10 @@ function MatchDetailsBanner({
         const headers = isTestMatch
           ? ["1ST", "2ND", "RR"]
           : isSoccer
-          ? ["GOALS", "HT", "CORNERS", "YELLOW", "RED"]
-          : format === "tennis"
-          ? ["SETS", "1", "2", "3", "PTS"]
-          : ["SCORE", "OVS", "RR"];
+            ? ["GOALS", "HT", "CORNERS", "YELLOW", "RED"]
+            : format === "tennis"
+              ? ["SETS", "1", "2", "3", "PTS"]
+              : ["SCORE", "OVS", "RR"];
 
         // Synthetic innings for Test matches so multi-innings render cleanly
         const syntheticInnings = Array.isArray(rawData?.innings) ? [...rawData.innings] : [];
@@ -1115,42 +1136,25 @@ function MatchDetailsBanner({
       abortControllerRef.current = controller;
 
       try {
-        if (mounted) {
+        if (mounted && !scoreData && !initialScoreChecked) {
           setScoreLoading(true);
 
           setScoreError("");
         }
 
-        const scoreUrl = `https://stream.chimneysolutions.info/api/sports/score/${encodeURIComponent(eventId)}?sportId=${encodeURIComponent(sportId)}`;
         let responseBody = null;
 
         try {
-          const streamResponse = await axios.get(scoreUrl, {
-            signal: controller.signal,
-            timeout: 3500,
-          });
-          const streamData = streamResponse?.data;
-          if (streamData && typeof streamData === "object") {
-            responseBody = streamData;
+          const scoreResponse = await API.get(
+            `/api/v1/fetch-score/${encodeURIComponent(sportId)}/${encodeURIComponent(eventId)}`,
+            { signal: controller.signal, timeout: 2000 },
+          );
+          if (scoreResponse?.data) {
+            responseBody = scoreResponse.data;
           }
-        } catch (streamErr) {
-          if (isCancelledRequest(streamErr)) {
+        } catch (scoreErr) {
+          if (isCancelledRequest(scoreErr)) {
             return;
-          }
-          if (String(sportId) === "4") {
-            try {
-              const fallbackResponse = await API.get(
-                `/api/v1/fetch-score/${encodeURIComponent(sportId)}/${encodeURIComponent(eventId)}`,
-                { signal: controller.signal, timeout: 3500 },
-              );
-              if (fallbackResponse?.data) {
-                responseBody = fallbackResponse.data;
-              }
-            } catch (fallbackErr) {
-              if (isCancelledRequest(fallbackErr)) {
-                return;
-              }
-            }
           }
         }
 
@@ -1248,6 +1252,7 @@ function MatchDetailsBanner({
 
         if (mounted) {
           setScoreLoading(false);
+          setInitialScoreChecked(true);
         }
       }
     };
@@ -1271,15 +1276,29 @@ function MatchDetailsBanner({
         abortControllerRef.current = null;
       }
     };
-  }, [sportId, eventId, liveTv, activeTab]);
+  }, [sportId, eventId, liveTv, activeTab, isInPlay]);
 
-  const handleTabChange = (tab) => setActiveTab(tab);
+  const handleTabChange = (tab) => {
+    if (tab === "tv") {
+      setActiveTab((prev) => (prev === "tv" ? (!hasScore ? null : "score") : "tv"));
+    } else {
+      setActiveTab(tab);
+    }
+  };
 
   const handleTvToggle = () => {
-    setLiveTv((prev) => !prev);
-
-    setActiveTab("score");
+    setLiveTv((prev) => {
+      const next = !prev;
+      if (!next) {
+        setActiveTab(null);
+      } else {
+        setActiveTab(hasScore ? "score" : null);
+      }
+      return next;
+    });
   };
+
+
 
   return (
     <div className="w-full">
@@ -1345,12 +1364,14 @@ function MatchDetailsBanner({
 
       {liveTv && (
         <div className="flex h-[31px] w-full text-white bg-[linear-gradient(180deg,_#303030,_#303030_42%)] border-b border-[#666060]">
-          <div
-            onClick={() => handleTabChange("score")}
-            className={`flex-1 text-center text-[13px] py-[5px] cursor-pointer border-r border-[#666060] ${activeTab === "score" ? "border-b border-b-white" : ""}`}
-          >
-            Live Score
-          </div>
+          {hasScore && (
+            <div
+              onClick={() => handleTabChange("score")}
+              className={`flex-1 text-center text-[13px] py-[5px] cursor-pointer border-r border-[#666060] ${activeTab === "score" ? "border-b border-b-white" : ""}`}
+            >
+              Live Score
+            </div>
+          )}
 
           <div
             onClick={() => handleTabChange("tv")}
@@ -1363,17 +1384,7 @@ function MatchDetailsBanner({
 
       {/* Default Header Banner */}
 
-      {!liveTv && !isInPlay && (
-        <MarketHeaderBanner
-          dateTime={openDate}
-          statusText={statusText || "OPEN"}
-          backgroundImage={sportsImageMapping[sportId] || ""}
-          isInPlay={isInPlay}
-          isPreBet={isPreBet}
-        />
-      )}
-
-      {usertype == null && isInPlay && (
+      {!liveTv && (
         <MarketHeaderBanner
           dateTime={openDate}
           statusText={statusText || "OPEN"}
@@ -1385,7 +1396,7 @@ function MatchDetailsBanner({
 
       {/* Live Score Tab */}
 
-      {liveTv && activeTab === "score" && (
+      {liveTv && activeTab === "score" && hasScore && (
         <div className="w-full bg-black overflow-hidden">
           {scoreLoading && !scoreData && (
             <div className="w-full h-[150px] flex items-center justify-center bg-black">
@@ -1434,7 +1445,7 @@ function MatchDetailsBanner({
 
                 key={`tv-${sportId}-${eventId}`}
 
-                src={`https://universeapi.tech/embed/tv?event=${eventId}`}
+                src={`https://cstv.chimneysolutions.info/api/stream/sports/player/${eventId}?sportId=${sportId}`}
 
                 title="Live TV"
 

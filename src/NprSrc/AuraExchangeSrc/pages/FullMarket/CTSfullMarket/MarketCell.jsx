@@ -54,19 +54,17 @@ const MarketCell = React.memo(function MarketCell({
   return (
     <div
       onClick={() => handleMarketCellClick(bgColor, price, betType)}
-      className={`market-cell ${
-        isActive
-          ? betType === "Lay"
-            ? "market-cell-active-lay"
-            : "market-cell-active-back"
-          : ""
-      } ${
-        isFlashing
+      className={`market-cell ${isActive
+        ? betType === "Lay"
+          ? "market-cell-active-lay"
+          : "market-cell-active-back"
+        : ""
+        } ${isFlashing
           ? betType === "Lay"
             ? "market-cell-flash-lay"
             : "market-cell-flash-back"
           : ""
-      }`}
+        }`}
       style={{
         backgroundColor: isFlashing
           ? betType === "Lay"
@@ -93,7 +91,7 @@ const MarketCell = React.memo(function MarketCell({
           fontFamily: "Tahoma, Helvetica, sans-serif",
         }}
       >
-        {price || 0}
+        {price ? price : "0"}
       </span>
       <span
         className="text-[11px]"
@@ -102,7 +100,7 @@ const MarketCell = React.memo(function MarketCell({
           fontFamily: "Tahoma, Helvetica, sans-serif",
         }}
       >
-        {formatToKOrM(size) || "--"}
+        {size ? formatToKOrM(size) : "0"}
       </span>
     </div>
   );
