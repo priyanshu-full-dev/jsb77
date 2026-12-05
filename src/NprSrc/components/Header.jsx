@@ -43,14 +43,14 @@ const Header = ({ onOpenMenu, user }) => {
         />
       )}
 
-      <header className="bg-white border-b border-gray-100 px-3 h-[54px] flex items-center justify-between sticky top-0 z-50 shadow-xs relative">
+      <header className="bg-white border-b border-gray-100 px-2.5 sm:px-3 h-[54px] flex items-center justify-between gap-2 sticky top-0 z-50 shadow-xs relative">
         {/* Left Side: Brand Logo + Logged-in User Profile Block */}
-        <div className="flex items-center gap-12 select-none">
-          <Link to="/" className="flex items-center group">
+        <div className="flex items-center gap-2 sm:gap-5 min-w-0 select-none">
+          <Link to="/" className="flex items-center group shrink-0">
             <img
               src="/npr/jsb77_logo_header.png"
               alt="JSB77 Logo"
-              className="h-[30px] w-auto object-contain transition duration-200"
+              className="h-[35px] sm:h-[52px] w-auto object-contain transition duration-200 shrink-0"
             />
           </Link>
 
@@ -58,21 +58,21 @@ const Header = ({ onOpenMenu, user }) => {
           {user && (
             <Link
               to="/members"
-              className="flex items-center gap-2 ml-2.5 sm:ml-4 select-none cursor-pointer group hover:opacity-90 active:scale-[0.98] transition"
+              className="flex items-center gap-1.5 sm:gap-2 min-w-0 select-none cursor-pointer group hover:opacity-90 active:scale-[0.98] transition"
               title={t("Go to Members Profile")}
             >
               {/* Solid Blue Circle Avatar */}
-              <div className="w-[33px] h-[33px] rounded-full bg-[#0045b8] flex items-center justify-center text-white shrink-0 shadow-xs group-hover:bg-[#003da5] transition">
-                <FaUser size={16} className="text-white" />
+              <div className="w-[28px] h-[28px] sm:w-[33px] sm:h-[33px] rounded-full bg-[#0045b8] flex items-center justify-center text-white shrink-0 shadow-xs group-hover:bg-[#003da5] transition">
+                <FaUser size={14} className="text-white" />
               </div>
 
               {/* Username & Balance */}
-              <div className="flex flex-col justify-center text-left leading-none">
-                <span className="text-[#0045b8] font-bold text-[13.5px] leading-tight tracking-tight group-hover:underline">
+              <div className="flex flex-col justify-center text-left leading-none min-w-0">
+                <span className="text-[#0045b8] font-bold text-[12px] sm:text-[13.5px] leading-tight tracking-tight group-hover:underline truncate max-w-[95px] sm:max-w-none">
                   {user.username || "prish07"}
                 </span>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-[#0045b8] font-bold text-[13px] leading-none">
+                <div className="flex items-center gap-1 mt-0.5">
+                  <span className="text-[#0045b8] font-bold text-[11.5px] sm:text-[13px] leading-none whitespace-nowrap">
                     Rs{hideBalance ? "****" : (user.balance || "0.00")}
                   </span>
                   <button
@@ -127,7 +127,7 @@ const Header = ({ onOpenMenu, user }) => {
         </div>
 
         {/* Action Icons (Exact Match to Reference Screenshot) */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* WhatsApp Icon */}
           <a
             href="https://wa.me/9779800000000"
