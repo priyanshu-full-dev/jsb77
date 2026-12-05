@@ -36,6 +36,14 @@ import LayoutFullPage from "./AuraExchangeSrc/components/LayoutFullPage";
 import CTSfullMarket from "./AuraExchangeSrc/pages/FullMarket/CTSfullMarket";
 import SportsTv from "../CommonComponents/SportsTv";
 import ProtectedRoute from "../CommonComponents/ProtectedRoute";
+import DiamondCasino from "../CommonComponents/DiamondCasino";
+import CasinoHomeNav from "./AuraExchangeSrc/components/CasinoHome/CasinoHomeNav";
+import VirtualCasino from "./AuraExchangeSrc/pages/VirtualCasino";
+import VirtualCasinoPlayer from "./AuraExchangeSrc/pages/VirtualCasinoPlayer";
+import CasinoLobby from "./AuraExchangeSrc/pages/CasinoLobby";
+import Vimaan from "./AuraExchangeSrc/pages/Vimaan";
+import Balloon from "./AuraExchangeSrc/pages/Balloon";
+import CasinoTv from "./AuraExchangeSrc/pages/CasinoTv";
 
 export const NprRouter = createBrowserRouter([
   {
@@ -247,6 +255,18 @@ export const NprRouter = createBrowserRouter([
         path: "/withdraw",
         element: <AuraWithdraw />,
       },
+      {
+        path: "/live-casino",
+        element: <CasinoHomeNav />,
+      },
+      {
+        path: "/virtual-casino",
+        element: <VirtualCasino />,
+      },
+      {
+        path: "/casino-tv/:eventId",
+        element: <CasinoTv />,
+      },
     ],
   },
 
@@ -285,9 +305,47 @@ export const NprRouter = createBrowserRouter([
         element: <CTSfullMarket />,
       },
       {
+        path: "/casino/:gameId",
+        element: <DiamondCasino />,
+      },
+      {
         path: "/tv/:sportId/:eventId",
         element: <SportsTv />,
       },
     ],
+  },
+
+  // 5. Standalone Aura Casino Games & Lobbies
+  {
+    path: "/casino-lobby",
+    element: (
+      <ProtectedRoute navigateTo="/login">
+        <CasinoLobby />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/virtual-casino/play",
+    element: (
+      <ProtectedRoute navigateTo="/login">
+        <VirtualCasinoPlayer />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/vimaan",
+    element: (
+      <ProtectedRoute navigateTo="/login">
+        <Vimaan />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/balloon",
+    element: (
+      <ProtectedRoute navigateTo="/login">
+        <Balloon />
+      </ProtectedRoute>
+    ),
   },
 ]);

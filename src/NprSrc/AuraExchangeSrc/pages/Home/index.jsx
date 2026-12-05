@@ -56,6 +56,25 @@ function Home() {
   const siteData = useSelector(selectSite());
 
   const [isPassWordModalOpen, setIsPassWordModalOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let timerId;
+    const handleHomeRefresh = () => {
+      setIsRefreshing(true);
+      setRefreshKey((prev) => prev + 1);
+      clearTimeout(timerId);
+      timerId = setTimeout(() => {
+        setIsRefreshing(false);
+      }, 600);
+    };
+    window.addEventListener("auraHomeRefresh", handleHomeRefresh);
+    return () => {
+      window.removeEventListener("auraHomeRefresh", handleHomeRefresh);
+      clearTimeout(timerId);
+    };
+  }, []);
 
   const reduxAuth = useSelector((state) => state.user.isLoggedIn);
   const reduxSignupUser = useSelector(isSignupUser());
@@ -363,15 +382,23 @@ function Home() {
       >
         {/* ==================== Outlet Section ==================== */}
 
-        {!["/live-casino", "/casino"].includes(location.pathname) && (
+        {location.pathname !== "/casino" && (
           <div
-            className="w-full flex-1 min-h-[calc(100vh-140px)]"
+            className="w-full flex-1 min-h-[calc(100vh-140px)] relative"
             style={{
               height: "auto",
               overflowY: "visible",
             }}
           >
-            <Outlet />
+            {isRefreshing && (
+              <div className="fixed inset-0 z-[9990] bg-white/80 backdrop-blur-[1px] flex flex-col items-center justify-center">
+                <div className="w-9 h-9 border-4 border-[#f7b900] border-t-transparent rounded-full animate-spin" />
+                <span className="mt-2 text-[12px] font-bold text-[#1e1e1e]">
+                  Loading...
+                </span>
+              </div>
+            )}
+            <Outlet key={refreshKey} />
           </div>
         )}
 

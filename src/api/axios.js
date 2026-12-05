@@ -5,7 +5,8 @@ import { revertAccount } from "../redux/slices/accountSlice";
 import { encryptPayload, decryptPayload } from "../utils/cryptoUtil";
 
 export const baseUrl =
-  typeof window !== "undefined" && window.location.host.includes("vercel.app")
+  import.meta.env.DEV ||
+  (typeof window !== "undefined" && window.location.host.includes("vercel.app"))
     ? ""
     : (import.meta.env.PROD
         ? import.meta.env.VITE_API_BASE_URL_PROD

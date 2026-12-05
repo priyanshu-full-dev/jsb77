@@ -61,7 +61,16 @@ function MobileBottomNavbar() {
   }
 
   const currentPath = location.pathname;
-  const isHome = currentPath === "/" || currentPath === "/home";
+  const isHome = [
+    "/",
+    "/home",
+    "/cricket",
+    "/tennis",
+    "/soccer",
+    "/sports/cricket",
+    "/sports/tennis",
+    "/sports/soccer",
+  ].includes(currentPath);
   const isInPlay = currentPath === "/inplay" || currentPath === "/in-play";
   const isSports = currentPath === "/my-sports";
   const isMultiMarkets = currentPath === "/multi-market";
@@ -87,7 +96,13 @@ function MobileBottomNavbar() {
         {/* 1. Home */}
         <button
           type="button"
-          onClick={() => window.location.reload()}
+          onClick={() => {
+            if (isHome) {
+              window.dispatchEvent(new CustomEvent("auraHomeRefresh"));
+            } else {
+              navigate("/cricket");
+            }
+          }}
           className="text-white flex flex-col justify-center items-center h-[56px] flex-1 transition hover:bg-white/5 cursor-pointer"
           style={isHome ? activeGradient : undefined}
         >

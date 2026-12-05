@@ -14,6 +14,11 @@ const diamondCasinoOddsSlice = createSlice({
       state.loading = true;
       state.error = null;
     },
+    resetDiamondCasinoOdds(state) {
+      state.odds = {};
+      state.loading = true;
+      state.error = null;
+    },
     setDiamondCasinoOddsData(state, action) {
       state.odds = action.payload.data;
       state.loading = false;
@@ -28,6 +33,7 @@ const diamondCasinoOddsSlice = createSlice({
 
 export const {
   setDiamondCasinoOddsLoading,
+  resetDiamondCasinoOdds,
   setDiamondCasinoOddsData,
   setDiamondCasinoOddsError,
 } = diamondCasinoOddsSlice.actions;

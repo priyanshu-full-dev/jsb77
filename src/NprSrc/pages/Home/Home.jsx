@@ -1,4 +1,4 @@
-import { useOutletContext } from "react-router-dom";
+import { useNavigate, useOutletContext } from "react-router-dom";
 import { toast } from "react-toastify";
 import HeroCarousel from "../../components/HeroCarousel";
 import NewsTicker from "../../components/NewsTicker";
@@ -7,11 +7,16 @@ import JackpotSection from "../../components/JackpotSection";
 import GameSection from "../../components/GameSection";
 
 const Home = () => {
+  const navigate = useNavigate();
   const { user, onOpenLogin, onOpenRegister } = useOutletContext() || {};
 
   const handleSelectGame = (game) => {
     if (!user) {
       if (onOpenLogin) onOpenLogin();
+      return;
+    }
+    if (game?.launchPath) {
+      navigate(game.launchPath);
       return;
     }
     toast.info(`Launching ${game.title || game.name} (${game.provider || "Casino"})...`);

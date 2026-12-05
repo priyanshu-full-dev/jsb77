@@ -178,12 +178,13 @@ const activeSubscriptions = {
 
 let isResubscribing = false;
 
-const socketServerUrl =
-  (import.meta.env.PROD
-    ? import.meta.env.VITE_API_BASE_URL_PROD
-    : import.meta.env.VITE_API_BASE_URL_DEV) ||
-  import.meta.env.VITE_API_BASE_URL_PROD ||
-  "https://api.professor.monster";
+const socketServerUrl = import.meta.env.DEV
+  ? undefined
+  : (import.meta.env.PROD
+      ? import.meta.env.VITE_API_BASE_URL_PROD
+      : import.meta.env.VITE_API_BASE_URL_DEV) ||
+    import.meta.env.VITE_API_BASE_URL_PROD ||
+    "https://api.professor.monster";
 
 export const socket = io(socketServerUrl, {
   // Resolve the token at handshake time, not while this module is importing.

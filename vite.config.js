@@ -10,6 +10,32 @@ export default defineConfig({
   server: {
     port: 5177,
     host: true,
+    proxy: {
+      "/api": {
+        target: "https://api.professor.monster",
+        changeOrigin: true,
+        secure: true,
+        configure: (proxy) => {
+          proxy.on("proxyReq", (proxyReq) => {
+            proxyReq.removeHeader("origin");
+          });
+        },
+      },
+      "/socket.io": {
+        target: "https://api.professor.monster",
+        changeOrigin: true,
+        secure: true,
+        ws: true,
+        configure: (proxy) => {
+          proxy.on("proxyReq", (proxyReq) => {
+            proxyReq.removeHeader("origin");
+          });
+          proxy.on("proxyReqWs", (proxyReq) => {
+            proxyReq.removeHeader("origin");
+          });
+        },
+      },
+    },
   },
 
   resolve: {

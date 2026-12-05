@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" width="1000" height="360">
+  <rect width="1000" height="360" fill="#d97706" rx="10"/>
+  <rect x="24" y="24" width="952" height="312" fill="#b45309" stroke="#f59e0b" stroke-width="8" rx="6"/>
+  <!-- inner border -->
+  <rect x="40" y="40" width="920" height="280" fill="#92400e" stroke="#fbbf24" stroke-width="4" rx="4"/>
+  <!-- Corner triangles -->
+  <polygon points="40,40 160,40 40,160" fill="#b45309"/>
+  <polygon points="960,40 840,40 960,160" fill="#b45309"/>
+  <polygon points="40,320 160,320 40,200" fill="#b45309"/>
+  <polygon points="960,320 840,320 960,200" fill="#b45309"/>
+  <!-- Center Oval -->
+  <ellipse cx="500" cy="170" rx="200" ry="120" fill="#451a03" stroke="#f59e0b" stroke-width="8"/>
+  <!-- Number 1 -->
+  <text x="500" y="224" font-family="Georgia, serif" font-size="180" font-weight="900" fill="#fde68a" text-anchor="middle">1</text>
+  <!-- PAYS 1x badge -->
+  <rect x="340" y="270" width="320" height="70" fill="#18181b" stroke="#f59e0b" stroke-width="4" rx="4"/>
+  <text x="500" y="320" font-family="Arial, sans-serif" font-size="44" font-weight="900" fill="#fde68a" text-anchor="middle">PAYS 1x</text>
+</svg>

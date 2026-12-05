@@ -228,6 +228,9 @@ export const getSportsBook = (competitionId, matchId) =>
 export const getDresult = (gmid, gmname, mid) =>
   apiGET(API_URL.getDresult(gmid, gmname, mid));
 
+export const headTailsResult = (body) =>
+  apiGET("/api/v1/head-tails-result", body);
+
 
 export const SendOtp = (body) => apiPOST(API_URL.SendOtp, body);
 
