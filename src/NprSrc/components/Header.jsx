@@ -43,14 +43,14 @@ const Header = ({ onOpenMenu, user }) => {
         />
       )}
 
-      <header className="bg-white border-b border-gray-100 px-2.5 sm:px-3 h-[54px] flex items-center justify-between gap-2 sticky top-0 z-50 shadow-xs relative">
+      <header className="bg-white border-b border-gray-100 px-2 sm:px-3 h-[54px] flex items-center justify-between gap-1.5 sm:gap-3 sticky top-0 z-50 shadow-xs relative">
         {/* Left Side: Brand Logo + Logged-in User Profile Block */}
-        <div className="flex items-center gap-2 sm:gap-5 min-w-0 select-none">
+        <div className="flex items-center gap-1.5 sm:gap-4 flex-1 min-w-0 overflow-hidden select-none">
           <Link to="/" className="flex items-center group shrink-0">
             <img
               src="/npr/jsb77_logo_header.png"
               alt="JSB77 Logo"
-              className="h-[35px] sm:h-[52px] w-auto object-contain transition duration-200 shrink-0"
+              className="h-[34px] sm:h-[48px] max-w-[100px] sm:max-w-none w-auto object-contain transition duration-200 shrink-0"
             />
           </Link>
 
@@ -58,21 +58,21 @@ const Header = ({ onOpenMenu, user }) => {
           {user && (
             <Link
               to="/members"
-              className="flex items-center gap-1.5 sm:gap-2 min-w-0 select-none cursor-pointer group hover:opacity-90 active:scale-[0.98] transition"
+              className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 select-none cursor-pointer group hover:opacity-90 active:scale-[0.98] transition"
               title={t("Go to Members Profile")}
             >
               {/* Solid Blue Circle Avatar */}
-              <div className="w-[28px] h-[28px] sm:w-[33px] sm:h-[33px] rounded-full bg-[#0045b8] flex items-center justify-center text-white shrink-0 shadow-xs group-hover:bg-[#003da5] transition">
-                <FaUser size={14} className="text-white" />
+              <div className="w-[24px] h-[24px] sm:w-[32px] sm:h-[32px] rounded-full bg-[#0045b8] flex items-center justify-center text-white shrink-0 shadow-xs group-hover:bg-[#003da5] transition">
+                <FaUser size={12} className="text-white sm:w-[15px] sm:h-[15px]" />
               </div>
 
               {/* Username & Balance */}
               <div className="flex flex-col justify-center text-left leading-none min-w-0">
-                <span className="text-[#0045b8] font-bold text-[12px] sm:text-[13.5px] leading-tight tracking-tight group-hover:underline truncate max-w-[95px] sm:max-w-none">
+                <span className="text-[#0045b8] font-bold text-[11px] sm:text-[13.5px] leading-tight tracking-tight group-hover:underline truncate">
                   {user.username || "prish07"}
                 </span>
-                <div className="flex items-center gap-1 mt-0.5">
-                  <span className="text-[#0045b8] font-bold text-[11.5px] sm:text-[13px] leading-none whitespace-nowrap">
+                <div className="flex items-center gap-1 mt-0.5 min-w-0">
+                  <span className="text-[#0045b8] font-bold text-[10.5px] sm:text-[13px] leading-none truncate">
                     Rs{hideBalance ? "****" : (user.balance || "0.00")}
                   </span>
                   <button
@@ -82,7 +82,7 @@ const Header = ({ onOpenMenu, user }) => {
                       e.stopPropagation();
                       setHideBalance(!hideBalance);
                     }}
-                    className="text-[#0045b8] hover:opacity-80 transition focus:outline-none cursor-pointer flex items-center justify-center"
+                    className="text-[#0045b8] hover:opacity-80 transition focus:outline-none cursor-pointer flex items-center justify-center shrink-0"
                     title={hideBalance ? t("Show balance") : t("Hide balance")}
                     aria-label={hideBalance ? t("Show balance") : t("Hide balance")}
                   >
@@ -127,7 +127,7 @@ const Header = ({ onOpenMenu, user }) => {
         </div>
 
         {/* Action Icons (Exact Match to Reference Screenshot) */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* WhatsApp Icon */}
           <a
             href="https://wa.me/9779800000000"
