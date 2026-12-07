@@ -185,11 +185,19 @@ API.interceptors.response.use(
       url.includes("/users/login") ||
       url.includes("/users/signup");
 
+    const errMsg = String(error.response?.data?.message || "").toLowerCase();
+    const isTokenExpired =
+      error.response?.status === 401 &&
+      (errMsg.includes("invalid or expired token") ||
+        errMsg.includes("token expired") ||
+        errMsg.includes("jwt expired"));
+
     if (
       !isExcludedRoute &&
-      isAuthRoute &&
-      error.response &&
-      (error.response.status === 401 || error.response.status === 403)
+      ((isAuthRoute &&
+        error.response &&
+        (error.response.status === 401 || error.response.status === 403)) ||
+        isTokenExpired)
     ) {
       await handleLogout();
     }
