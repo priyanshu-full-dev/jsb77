@@ -473,10 +473,6 @@ export const LoginPage = ({ initialMode = "login", onBack, onLoginSuccess }) => 
       setError("Please enter a valid 10-digit mobile number");
       return;
     }
-    if (!otp.trim()) {
-      setError("OTP is mandatory");
-      return;
-    }
     if (!agreeTerms) {
       setError("Please accept the terms and conditions to proceed");
       return;
@@ -555,7 +551,6 @@ export const LoginPage = ({ initialMode = "login", onBack, onLoginSuccess }) => 
         name: username.trim() || cleanPhone,
         password: password.trim(),
         confirmPassword: confirmPassword.trim(),
-        otp: otp.trim() || "1234",
         x_panel_type: "user",
         role: roleId,
         domain: domainId,
@@ -1024,36 +1019,7 @@ export const LoginPage = ({ initialMode = "login", onBack, onLoginSuccess }) => 
               />
             </div>
 
-            {/* 5. OTP Row: [ OTP Input ] [ Send OTP Button ] */}
-            <div className="flex items-center gap-2.5 w-full mb-4">
-              <input
-                type="text"
-                required
-                maxLength={6}
-                placeholder={t("Enter OTP")}
-                value={otp}
-                onChange={(e) => {
-                  setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
-                  if (error) setError("");
-                }}
-                className="flex-1 h-[46px] bg-[#e8e8e8] text-gray-800 placeholder-[#9e9e9e] text-[15px] px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0045b8] font-normal"
-                disabled={loading}
-              />
-              <button
-                type="button"
-                onClick={handleSendOtp}
-                disabled={otpSending || otpCountdown > 0 || loading}
-                className="h-[46px] px-3.5 rounded-lg bg-gradient-to-b from-[#1872f2] via-[#0356e0] to-[#062d75] border border-[#389aff]/40 text-white text-[13px] font-bold shadow-[0_2px_8px_rgba(6,45,117,0.25)] hover:brightness-105 active:scale-95 transition whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed select-none flex items-center justify-center min-w-[95px]"
-              >
-                {otpSending
-                  ? t("Sending...")
-                  : otpCountdown > 0
-                  ? `${otpCountdown}s`
-                  : t("Send OTP")}
-              </button>
-            </div>
-
-            {/* 6. Invitation code */}
+            {/* 5. Invitation code */}
             <input
               type="text"
               placeholder={t("Invitation code (optional)", "निमन्त्रणा कोड (ऐच्छिक)")}
