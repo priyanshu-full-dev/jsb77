@@ -168,7 +168,10 @@ function SlotLobby() {
   }, [launchUrl, dispatch, syncRealUserWallet]);
 
   return (
-    <div className="fixed inset-0 z-[999999] h-screen h-[100dvh] w-screen w-full bg-black overflow-hidden select-none">
+    <div
+      className="fixed inset-0 z-[999999] flex items-center justify-center bg-black overflow-hidden select-none"
+      style={{ width: "100vw", height: "100dvh" }}
+    >
       {errorMsg ? (
         <div className="flex h-full w-full flex-col items-center justify-center bg-black px-4 text-center text-white">
           <p className="max-w-md text-sm font-semibold text-red-400">{errorMsg}</p>
@@ -196,7 +199,9 @@ function SlotLobby() {
           src={launchUrl}
           title={gameName}
           allow="autoplay; fullscreen; screen-wake-lock"
+          onLoad={() => window.dispatchEvent(new Event("resize"))}
           className="block h-full w-full border-0 bg-black"
+          style={{ width: "100%", height: "100%", display: "block", border: 0 }}
         />
       ) : null}
     </div>
