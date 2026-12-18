@@ -214,6 +214,28 @@ const App = () => {
   }, [dispatch]);
 
   /* =========================================================
+     GLOBAL SCROLL TO TOP ON ROUTE CHANGE
+  ========================================================= */
+  useEffect(() => {
+    let prevPath = NprRouter.state?.location?.pathname;
+    const resetScroll = () => {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    resetScroll();
+    const unsubscribe = NprRouter.subscribe((state) => {
+      const nextPath = state?.location?.pathname;
+      if (nextPath && nextPath !== prevPath) {
+        prevPath = nextPath;
+        resetScroll();
+        requestAnimationFrame(resetScroll);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  /* =========================================================
      UI & FINAL ROUTER (NPR77 / JSB77)
   ========================================================= */
   return (

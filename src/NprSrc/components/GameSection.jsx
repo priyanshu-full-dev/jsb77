@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useLanguage } from "../context/LanguageContext";
+import { fetchSlotGames } from "../AuraExchangeSrc/services/slotsService";
+import auraSlotCatalog from "../AuraExchangeSrc/components/CasinoHome/slotGames.json";
 import {
   FaStar,
   FaChevronLeft,
@@ -151,6 +153,57 @@ const GameSection = ({ onSelectGame, initialCategory = "hot" }) => {
   const [pokerType, setPokerType] = useState("all");
   const [pokerView, setPokerView] = useState("all");
   const [pokerSearch, setPokerSearch] = useState("");
+  const [liveSlotGames, setLiveSlotGames] = useState([]);
+
+  useEffect(() => {
+    if (activeCategory !== "slots" || liveSlotGames.length > 0) return;
+    let active = true;
+    const localFileBySlug = auraSlotCatalog.reduce((acc, item) => {
+      const filename = String(item?.image || "").split("/").pop();
+      if (filename) {
+        acc[filename.replace(/\.[^.]+$/, "").toLowerCase()] = filename;
+      }
+      return acc;
+    }, {});
+
+    fetchSlotGames()
+      .then((list) => {
+        if (!active || !Array.isArray(list) || list.length === 0) return;
+        const mapped = list.map((game) => {
+          const gid = String(game?.gameId || game?.id || "").trim();
+          const gname = String(game?.name || "Slot Game").trim();
+          const slug = String(game?.slug || "").trim().toLowerCase();
+          const exactFile = slug ? localFileBySlug[slug] : "";
+          const primaryImg = exactFile
+            ? `https://slots.igambliglobal.us/cards/${exactFile}`
+            : String(game?.thumbnailUrl || game?.image || "").trim() ||
+              (slug ? `https://slots.igambliglobal.us/cards/${slug}.gif` : "/npr/games/fortune_gems_2.jpg");
+          const fallbackImg = exactFile
+            ? `https://games.globalplay.in/pg-slot-media/thumbnails/2x2/${exactFile}`
+            : slug
+              ? `https://slots.igambliglobal.us/cards/${slug}.gif`
+              : "/npr/games/fortune_gems_2.jpg";
+
+          return {
+            id: `slot-${gid}`,
+            title: gname,
+            provider: game?.provider || "Slot",
+            image: primaryImg,
+            fallbackImage: fallbackImg,
+            badge: "SLOT",
+            launchPath: `/slot-lobby?gameId=${encodeURIComponent(gid)}&name=${encodeURIComponent(gname)}`,
+          };
+        });
+        setLiveSlotGames(mapped);
+      })
+      .catch((err) => {
+        console.error("Failed to fetch Aura slot games:", err);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeCategory, liveSlotGames.length]);
 
   // Filter regular games by category
   const filteredGames = nprGames.filter((game) => {
@@ -158,8 +211,9 @@ const GameSection = ({ onSelectGame, initialCategory = "hot" }) => {
     return game.category.includes(activeCategory);
   });
 
-  // Filter slot games specifically
-  const displaySlotGames = nprSlotGames.filter((g) => {
+  // Filter slot games specifically (live Aura slot games when loaded, fallback to nprSlotGames)
+  const slotSource = liveSlotGames.length > 0 ? liveSlotGames : nprSlotGames;
+  const displaySlotGames = slotSource.filter((g) => {
     if (slotProvider !== "all") {
       if (slotProvider === "pp" && g.provider !== "PP") return false;
       if (slotProvider === "fc" && !g.provider.toLowerCase().includes("chai")) return false;
@@ -842,6 +896,13 @@ const GameSection = ({ onSelectGame, initialCategory = "hot" }) => {
                       src={game.image}
                       alt={game.title}
                       loading="lazy"
+                      onError={(e) => {
+                        if (e.currentTarget.dataset.fallbackApplied) return;
+                        e.currentTarget.dataset.fallbackApplied = "1";
+                        if (game.fallbackImage && e.currentTarget.src !== game.fallbackImage) {
+                          e.currentTarget.src = game.fallbackImage;
+                        }
+                      }}
                       className="w-full h-full object-cover pointer-events-none select-none"
                       draggable={false}
                     />

@@ -41,6 +41,7 @@ import CasinoHomeNav from "./AuraExchangeSrc/components/CasinoHome/CasinoHomeNav
 import VirtualCasino from "./AuraExchangeSrc/pages/VirtualCasino";
 import VirtualCasinoPlayer from "./AuraExchangeSrc/pages/VirtualCasinoPlayer";
 import CasinoLobby from "./AuraExchangeSrc/pages/CasinoLobby";
+import SlotLobby from "./AuraExchangeSrc/pages/SlotLobby";
 import Vimaan from "./AuraExchangeSrc/pages/Vimaan";
 import Balloon from "./AuraExchangeSrc/pages/Balloon";
 import CasinoTv from "./AuraExchangeSrc/pages/CasinoTv";
@@ -321,6 +322,14 @@ export const NprRouter = createBrowserRouter([
     element: (
       <ProtectedRoute navigateTo="/login">
         <CasinoLobby />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/slot-lobby",
+    element: (
+      <ProtectedRoute navigateTo="/login">
+        <SlotLobby />
       </ProtectedRoute>
     ),
   },

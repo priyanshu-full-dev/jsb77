@@ -806,25 +806,24 @@ const BetBox = (props) => {
           } ${suspendNow}`}
         data-label="SUSPENDED"
       >
-        <div className="w-full flex items-center space-x-2 mb-2">
-          {!isMobile && (
-            <button
-              onClick={handleCancel}
-              className="w-full flex flex-grow justify-center items-center py-2 bg-white text-black font-bold border rounded-md text-center text-xs h-[40px]"
-            >
-              Cancel
-            </button>
-          )}
+        <div className="w-full flex items-center gap-2 mb-2">
+          <button
+            type="button"
+            onClick={handleCancel}
+            className="hidden md:flex flex-1 min-w-0 justify-center items-center py-2 bg-white text-black font-bold border rounded-md text-center text-xs h-[40px]"
+          >
+            Cancel
+          </button>
 
           {/* Bet Price */}
           <div
-            className={`w-1/2 h-[40px] flex flex-grow justify-between items-center rounded-md border border-gray-400 ${isOddsDisabled ? "bg-[#b2bcc5]" : "bg-white"
+            className={`w-1/2 md:flex-1 min-w-0 h-[40px] flex justify-between items-center rounded-md border border-gray-400 ${isOddsDisabled ? "bg-[#b2bcc5]" : "bg-white"
               }`}
           >
             {/* Minus */}
             <button
               type="button"
-              className={`h-[40px] w-[40px] px-2 py-1 text-xl border-r border-gray-400 flex items-center justify-center ${!isOddsDisabled
+              className={`h-[40px] w-[36px] sm:w-[40px] shrink-0 px-1.5 py-1 text-xl border-r border-gray-400 flex items-center justify-center ${!isOddsDisabled
                 ? "text-[#1f72ac] cursor-pointer"
                 : "text-[#1f72ac] opacity-50 cursor-not-allowed"
                 }`}
@@ -841,7 +840,7 @@ const BetBox = (props) => {
               name="betPrice"
               id="betPrice"
               type={isFancyBet ? "text" : "number"}
-              className="px-2 text-gray-900 max-w-[25vw] text-center text-sm font-bold flex-1 outline-none bg-transparent border-none focus:outline-none focus:ring-0 focus:shadow-none focus:bg-transparent"
+              className="px-1 text-gray-900 min-w-0 w-full text-center text-sm font-bold flex-1 outline-none bg-transparent border-none focus:outline-none focus:ring-0 focus:shadow-none focus:bg-transparent"
               style={{
                 backgroundColor: "transparent",
                 outline: "none",
@@ -861,7 +860,7 @@ const BetBox = (props) => {
             {/* Plus */}
             <button
               type="button"
-              className={`h-[40px] w-[40px] px-2 py-1 text-xl border-l border-gray-400 flex items-center justify-center ${!isOddsDisabled
+              className={`h-[40px] w-[36px] sm:w-[40px] shrink-0 px-1.5 py-1 text-xl border-l border-gray-400 flex items-center justify-center ${!isOddsDisabled
                 ? "text-[#1f72ac] cursor-pointer"
                 : "text-[#1f72ac] opacity-50 cursor-not-allowed"
                 }`}
@@ -875,9 +874,10 @@ const BetBox = (props) => {
           </div>
 
           {/* Bet Stake */}
-          <div className="w-1/2 h-[40px] flex flex-grow justify-between items-center bg-white rounded-md border border-gray-400">
+          <div className="w-1/2 md:flex-1 min-w-0 h-[40px] flex justify-between items-center bg-white rounded-md border border-gray-400">
             <button
-              className="h-[40px] w-[40px] px-2 py-1 text-blue-600 text-xl border-r border-gray-400 flex items-center justify-center"
+              type="button"
+              className="h-[40px] w-[36px] sm:w-[40px] shrink-0 px-1.5 py-1 text-blue-600 text-xl border-r border-gray-400 flex items-center justify-center"
               onClick={() =>
                 setBetStake((prev) => decrementValue(Number(prev)))
               }
@@ -889,7 +889,7 @@ const BetBox = (props) => {
               id="betStake"
               type="number"
               placeholder={isBallByBall ? "0" : ""}
-              className="px-2 text-gray-900 placeholder:text-gray-900 placeholder:font-bold max-w-[25vw] text-center text-sm font-bold flex-1 outline-none bg-transparent border-none focus:outline-none focus:ring-0 focus:shadow-none focus:bg-transparent"
+              className="px-1 text-gray-900 placeholder:text-gray-900 placeholder:font-bold min-w-0 w-full text-center text-sm font-bold flex-1 outline-none bg-transparent border-none focus:outline-none focus:ring-0 focus:shadow-none focus:bg-transparent"
               style={{
                 backgroundColor: "transparent",
                 outline: "none",
@@ -911,7 +911,8 @@ const BetBox = (props) => {
             />
 
             <button
-              className="h-[40px] w-[40px] px-2 py-1 text-blue-600 text-xl border-l border-gray-400 flex items-center justify-center"
+              type="button"
+              className="h-[40px] w-[36px] sm:w-[40px] shrink-0 px-1.5 py-1 text-blue-600 text-xl border-l border-gray-400 flex items-center justify-center"
               onClick={() =>
                 setBetStake((prev) => incrementValue(Number(prev)))
               }
@@ -920,21 +921,20 @@ const BetBox = (props) => {
             </button>
           </div>
 
-          {!isMobile && (
-            <button
-              onClick={() => {
-                handlePlaceBet();
-              }}
-              style={{
-                background: gradiantcolor,
-                opacity: !betStake || !betPrice || loading ? 0.65 : 1,
-              }}
-              disabled={!betStake || !betPrice || loading}
-              className="w-full flex flex-grow justify-center items-center p-2 bg-gradient-to-b from-black to-yellow-500 text-white font-bold rounded-md text-center text-xs text-nowrap h-[40px] cursor-pointer"
-            >
-              Place Bet
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              handlePlaceBet();
+            }}
+            style={{
+              background: gradiantcolor,
+              opacity: !betStake || !betPrice || loading ? 0.65 : 1,
+            }}
+            disabled={!betStake || !betPrice || loading}
+            className="hidden md:flex flex-1 min-w-0 justify-center items-center p-2 bg-gradient-to-b from-black to-yellow-500 text-white font-bold rounded-md text-center text-xs text-nowrap h-[40px] cursor-pointer"
+          >
+            Place Bet
+          </button>
         </div>
 
         {/* Quick Amount Buttons */}
@@ -961,11 +961,11 @@ const BetBox = (props) => {
           ))}
         </div>
 
-        <div className="w-full flex flex-row justify-between mt-2 gap-2">
-          {isMobile && (
-            <button
-              onClick={handleCancel}
-              className="
+        <div className="w-full flex md:hidden flex-row justify-between mt-2 gap-2">
+          <button
+            type="button"
+            onClick={handleCancel}
+            className="
               flex-1
               w-1/2
               bg-[#f9f9f9]
@@ -976,43 +976,40 @@ const BetBox = (props) => {
               !font-[700]
               !text-[13px]
               !h-[38px]
-              mr-[5px]
               text-center
             "
-            >
-              Cancel
-            </button>
-          )}
-          {isMobile && (
-            <button
-              style={{
-                background: isBallByBall ? "#4f5e55" : gradiantcolor,
-                opacity: !betStake || !betPrice || loading ? 0.65 : 1,
-                touchAction: "manipulation",
-              }}
-              disabled={!betStake || !betPrice || loading}
-              className="
-                flex-1
-                w-full
-                !text-[16px]
-                text-white
-                border
-                border-[#000000]
-                h-[38px]
-                m-0
-                pointer-events-auto
-                !font-[700]
-                rounded-[5px]
-                cursor-pointer
-                text-center
-              "
-              onClick={() => {
-                handlePlaceBet();
-              }}
-            >
-              Place Bet
-            </button>
-          )}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            style={{
+              background: isBallByBall ? "#4f5e55" : gradiantcolor,
+              opacity: !betStake || !betPrice || loading ? 0.65 : 1,
+              touchAction: "manipulation",
+            }}
+            disabled={!betStake || !betPrice || loading}
+            className="
+              flex-1
+              w-1/2
+              !text-[16px]
+              text-white
+              border
+              border-[#000000]
+              h-[38px]
+              m-0
+              pointer-events-auto
+              !font-[700]
+              rounded-[5px]
+              cursor-pointer
+              text-center
+            "
+            onClick={() => {
+              handlePlaceBet();
+            }}
+          >
+            Place Bet
+          </button>
         </div>
       </div>
     </>

@@ -33,6 +33,12 @@ import { FaWhatsapp } from "react-icons/fa";
 function Home() {
   const location = useLocation();
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [location.pathname]);
+
   const headerColor = useSelector(selectSiteHeaderColor());
   const LoginButtonColor = useSelector(selectSiteLoginColor());
   const TopHeaderColor = useSelector(selectSiteTopHeaderColor());

@@ -166,6 +166,12 @@ const AppLayout = () => {
 
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [location.pathname]);
   const isPromotionPage = location.pathname.includes("promotion");
   const isMembersPage = location.pathname.includes("members");
   const isDepositPage = location.pathname.includes("deposit");
